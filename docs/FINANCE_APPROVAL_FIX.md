@@ -30,6 +30,18 @@ Downstream queue candidates include records linked by vendor ID, saved invitatio
 
 ## Verify after Production deployment
 
+### Startup compatibility and served assets
+
+The queue now pins its SDK CORS import to `npm:@supabase/supabase-js@2.120.0/cors`, a release that explicitly exports `/cors`. The previous floating `@2/cors` import could resolve an older installed SDK without this export. Keep the SDK-provided headers; do not replace authentication or approval routing. The self-hosted runtime must be able to resolve the pinned dependency (or have it pre-cached). Check function container startup logs if the POST still returns 502; the screenshot alone does not identify the Production startup exception.
+
+Build the frontend from the corrected revision through the existing deployment process. Replace the entire served dist contents, including index.html, assets, and service-worker files, not only individual assets. Verify the script filename in the deployed index.html matches the browser Network tab's loaded script. Content hashes can differ between environments, so a specific hash generated here is not proof of an old Production build.
+
+In DevTools enable Disable cache, reload, and inspect a failed vendors request's full Request URL. Each UUID filter must contain no more than 40 IDs; a batch of 40 UUIDs is roughly 1.5KB before the rest of the query, not below 1KB. If the served HTML and browser script disagree, clear that site's service-worker/cache storage and reload. If they agree but a bounded request still returns 414, capture its URL length and the responding proxy logs rather than assuming which proxy rejected it. Never share Authorization headers or tokens.
+
+Use `deno test --no-check --node-modules-dir=none --no-lock --allow-env --allow-net supabase/functions/list-pending-approvals-by-stage/startup.deno.test.ts` for a real-dependency startup/preflight/auth smoke test. This is separate from mocked approval-routing tests.
+
+The startup correction passed two real-dependency Deno tests plus twelve approval/batching regressions. The connected function was deployed and its live POST returned an authentication 401, not a startup 502; the supplied preview session was invalid, so this does not verify a populated Finance 2 queue. Preview build diagnostics show build OK. Self-hosted Production deployment and Jayavardhan's populated queue still require server/account access unavailable here. No frontend code changed in this startup correction; use the batched frontend revision already listed above and verify its actual served assets rather than relying on one fixed bundle hash.
+
 Sign in as Jayavardhan, select 10-11-2026 through 10-12-2026, and confirm the Dashboard's vendor GETs return 200 with short filters, not 414. Confirm Finance 2 Approval's POST to `list-pending-approvals-by-stage` contains `{"stage":"FINANCE_2"}` and inspect its Response body. Existing eligible pending records should appear. If a lookup fails, the screen now displays the failure instead of claiming there are no applications.
 
 The date filter uses the application Created Date, not approval-action date. October-only selection will not show December-created applications.

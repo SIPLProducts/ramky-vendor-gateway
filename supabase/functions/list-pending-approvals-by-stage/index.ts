@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
 import { requireAuthenticatedUser, authErrorResponse } from '../_shared/auth.ts';
-import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+// Pin a release exporting /cors; older locally installed SDKs do not export it.
+import { corsHeaders } from 'npm:@supabase/supabase-js@2.120.0/cors';
 import { readInBatches, readPages } from '../_shared/batched-query.ts';
 import { resolveApprovalBuyer, flowMatchesCompany } from '../_shared/approval-routing.ts';
 

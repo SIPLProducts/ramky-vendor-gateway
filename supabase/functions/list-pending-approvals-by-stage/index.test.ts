@@ -22,7 +22,7 @@ class Query {
  then(resolve:any,reject:any){return Promise.resolve({data:this.table===failTable?null:(tables[this.table]??[]).filter(r=>this.conditions.every(c=>c(r))).slice(this.fromIndex,this.toIndex+1),error:this.table===failTable?{message:'414 Request-URI Too Large'}:null}).then(resolve,reject);}
 }
 mock.module('https://esm.sh/@supabase/supabase-js@2.45.0',()=>({createClient:()=>({from:(table:string)=>new Query(table)})}));
-mock.module('npm:@supabase/supabase-js@2/cors',()=>({corsHeaders:{'Access-Control-Allow-Origin':'*'}}));
+mock.module('npm:@supabase/supabase-js@2.120.0/cors',()=>({corsHeaders:{'Access-Control-Allow-Origin':'*'}}));
 mock.module('../_shared/auth.ts',()=>({requireAuthenticatedUser:async()=>({ok:true,userId:caller}),authErrorResponse:()=>new Response('',{status:401})}));
 (globalThis as any).Deno={env:{get:()=> 'configured'},serve:(h:any)=>{handler=h;}};
 await import('./index.ts');

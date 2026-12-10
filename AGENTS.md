@@ -21,3 +21,4 @@
 
 - Bound and paginate UUID-filtered dashboard and approval queries without removing visibility/date filters; wait for role and scope resolution so proxy URI limits and partial results cannot hide applications.
 - Resolve queue and action buyers consistently from linked/latest invitations, then legacy vendor creators, under non-skipped buyer/company routing; preserve existing progress and surface lookup errors rather than reporting an empty queue.
+- Pin the Finance queue SDK CORS import to a release exporting that subpath and test startup with real Deno dependencies; mocked handlers cannot detect deployment-time import failures.

@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Pin the Finance queue SDK to a release exporting CORS; 2 real-runtime startup/auth tests and 12 approval/query regressions passed, connected function deployed and responded 401 (not startup 502), preview build OK, and Production asset checks documented. Production deployment/account verification remains blocked below.
+
 - [x] Add 90° clockwise image preview rotation without modifying saved files; verified all four orientations, full-image framing, and close/reopen reset on an authenticated saved vendor image. Eight combined tests passed; build OK. PDFs and download permissions unchanged.
 
 - [x] Add shared, accessible pagination and boundary tests; five tests and 15 assertions passed.
