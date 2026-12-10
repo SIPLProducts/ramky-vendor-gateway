@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
 import { invokeFunctionJson } from '../_shared/invoke-function.ts';
 import { vendorEmailIdentity } from '../_shared/vendor-email-identity.ts';
 import { extendVendorInviteExpiry } from '../_shared/extend-invite.ts';
-import { resolveApprovalBuyer, flowMatchesCompany } from '../_shared/approval-routing.ts';
+import { resolveApprovalBuyer, selectBuyerFlow } from '../_shared/approval-routing.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -71,7 +71,7 @@ Deno.serve(async (req) => {
     const { data: routingVendor, error: vendorError } = await admin.from('vendors')
       .select('user_id, invitation_id, tenant_id').eq('id', progress.vendor_id).single();
     if (vendorError || !routingVendor) throw new Error('Could not load vendor routing.');
-    let invitationQuery = admin.from('vendor_invitations').select('created_by');
+    let invitationQuery = admin.from('vendor_invitations').select('created_by, tenant_id');
     invitationQuery = routingVendor.invitation_id
       ? invitationQuery.eq('id', routingVendor.invitation_id)
       : invitationQuery.eq('vendor_id', progress.vendor_id).order('created_at', { ascending: false }).limit(1);
@@ -85,13 +85,14 @@ Deno.serve(async (req) => {
       const col = STAGE_TO_FLOW_COL[curStage];
       if (!col) throw new Error(`Unknown stage ${curStage}`);
       const { data: flows, error: flowError } = await admin.from('buyer_approval_flows')
-        .select('*').eq('buyer_user_id', invitingBuyerId).eq(col, userId);
+        .select('*').eq('buyer_user_id', invitingBuyerId);
       if (flowError) throw new Error('Could not load approval routing.');
       const skipColumns: Record<string, string> = {
         SCM_MANAGER: 'skip_scm_manager', SCM_HEAD: 'skip_scm_head',
         FINANCE_1: 'skip_finance_1', FINANCE_2: 'skip_finance_2', CEO_OFFICE: 'skip_ceo_office',
       };
-      if (!flows?.some(flow => !flow[skipColumns[curStage]] && flowMatchesCompany(flow, routingVendor.tenant_id))) {
+      const flow: any = selectBuyerFlow(flows ?? [], routingVendor.tenant_id ?? invite?.tenant_id ?? null);
+      if (!flow || flow[col] !== userId || flow[skipColumns[curStage]]) {
         throw new Error('You are not configured as the approver for this stage');
       }
     }

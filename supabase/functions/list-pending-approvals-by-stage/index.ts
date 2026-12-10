@@ -3,7 +3,7 @@ import { requireAuthenticatedUser, authErrorResponse } from '../_shared/auth.ts'
 // Pin a release exporting /cors; older locally installed SDKs do not export it.
 import { corsHeaders } from 'npm:@supabase/supabase-js@2.120.0/cors';
 import { readInBatches, readPages } from '../_shared/batched-query.ts';
-import { resolveApprovalBuyer, flowMatchesCompany } from '../_shared/approval-routing.ts';
+import { resolveApprovalBuyer, selectBuyerFlow } from '../_shared/approval-routing.ts';
 
 const STAGE_TO_FLOW_COL: Record<string, string> = {
   SCM_MANAGER: 'scm_manager_user_id',
@@ -228,9 +228,13 @@ Deno.serve(async (req) => {
       const invite = byInvitation.get(vendor.invitation_id) ?? invites.find(i => i.vendor_id === vendor.id);
       if (invite) inviteByVendor.set(vendor.id, invite);
     }
+    // Choose each buyer's flow with the shared dashboard rule, then require this approver and no skip.
+    const buyerFlows = await load('buyer_approval_flows', '*', 'buyer_user_id', buyerIds);
     const vendors = [...candidateMap.values()].filter(v => {
-      const buyerId = resolveApprovalBuyer(v, inviteByVendor.get(v.id));
-      return flows.some(f => f.buyer_user_id === buyerId && flowMatchesCompany(f, v.tenant_id));
+      const invite = inviteByVendor.get(v.id);
+      const buyerId = resolveApprovalBuyer(v, invite);
+      const flow: any = selectBuyerFlow(buyerFlows.filter(f => f.buyer_user_id === buyerId), v.tenant_id ?? invite?.tenant_id ?? null);
+      return !!flow && flow[userCol] === auth.userId && !(skipCol && flow[skipCol]);
     });
     const vMap = new Map(vendors.map(v => [v.id, v]));
     const vendorIds = vendors.map(v => v.id);

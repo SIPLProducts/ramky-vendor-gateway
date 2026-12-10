@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { resolveApprovalBuyer, flowMatchesCompany } from './approval-routing';
+import { resolveApprovalBuyer, flowMatchesCompany, selectBuyerFlow } from './approval-routing';
 import { readInBatches } from './batched-query';
 describe('approval routing', () => {
   test('on-behalf vendor without invitation uses its saved buyer', () => {
@@ -16,5 +16,17 @@ describe('approval routing', () => {
   });
   test('internal lookup failure is an error, never an empty approval list', async () => {
     await expect(readInBatches(['Sarita'], async () => ({data:null,error:{message:'414'}}))).rejects.toThrow('414');
+  });
+});
+
+describe('selectBuyerFlow', () => {
+  test('uses a buyer single flow even when the vendor company differs', () => {
+    expect(selectBuyerFlow([{ tenant_id: 'A', id: 1 }], 'B')).toEqual({ tenant_id: 'A', id: 1 });
+  });
+  test('picks the matching company when the buyer has several flows', () => {
+    expect(selectBuyerFlow([{ tenant_id: 'A', id: 1 }, { tenant_id: 'B', id: 2 }], 'B')).toEqual({ tenant_id: 'B', id: 2 });
+  });
+  test('does not route ambiguous mappings', () => {
+    expect(selectBuyerFlow([{ tenant_id: 'A' }, { tenant_id: 'B' }], 'C')).toBeUndefined();
   });
 });

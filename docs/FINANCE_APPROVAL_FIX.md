@@ -53,3 +53,6 @@ The date filter uses the application Created Date, not approval-action date. Oct
 ## Correction to earlier diagnosis
 
 Local/connected records are not proof of Production skip flags or missing progress. A screenshot of HTTP 200 alone does not establish the response body. The emitting proxy layer of Production's 414 cannot be established without logs; it must not be assumed to be Kong. Nginx reload can apply buffer changes; a full restart is not inherently required. The bounded-query fix avoids dependence on oversized request acceptance across proxy layers without removing security filters.
+
+## Update: company routing alignment
+Copy to Production: `supabase/functions/_shared/approval-routing.ts`, `supabase/functions/list-pending-approvals-by-stage/index.ts`, `supabase/functions/process-approval-action/index.ts`, then restart functions. No frontend rebuild or database change needed.
