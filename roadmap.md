@@ -44,3 +44,8 @@
 - [x] Use the latest saved Organization & Contact address in SAP confirmation, normalize only its State, and save confirmed address edits before sync.
 - [x] Validate SAP address/state regression cases and document self-hosted deployment requirements.
 - [ ] Verify authenticated SAP address save and sync end-to-end in Quality; blocked because the requesting preview account cannot access SAP Sync, and no Quality/test SAP destination is available here.
+
+- [x] Bound dashboard and routed-vendor UUID requests while preserving company/date visibility; wait for role/scoping readiness and display lookup errors.
+- [x] Include on-behalf/link-by-invitation vendors in downstream approval queues; preserve configured routing and existing progress; do not mask failed backend lookups as empty queues.
+- [x] Run 20 focused regression tests and authenticated dashboard checks (HTTP 200, short requests, no runtime errors); deploy connected functions and document rollout in docs/FINANCE_APPROVAL_FIX.md.
+- [ ] Deploy Finance fixes to self-hosted Production and verify Jayavardhan’s populated Dashboard/Finance 2 queue; blocked by unavailable Production server access and denied account-specific sign-in permission.

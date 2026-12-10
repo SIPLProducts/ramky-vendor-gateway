@@ -42,6 +42,7 @@ import { useTenantContext, useTenantFilter } from '@/hooks/useTenantContext';
 import { cn } from '@/lib/utils';
 import { pickVendorDisplayName } from '@/lib/sapPayloadBuilder';
 import { formatVendorName } from '@/lib/textCase';
+import { readFilteredRows, readInBatches } from '@/lib/batchedQuery';
 
 
 type VendorRow = {
@@ -126,7 +127,7 @@ const displayDate = (d: Date | null) => (d ? format(d, 'dd-MM-yyyy') : '');
 export default function Dashboard() {
   const { user } = useAuth();
   const { tenantIds, vendorIds } = useTenantFilter();
-  const { isLoading: tenantLoading } = useTenantContext();
+  const { isLoading: tenantLoading, error: tenantError } = useTenantContext();
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [dateFrom, setDateFrom] = useState<Date | null>(() => startOfDay(subDays(new Date(), 30)));
@@ -156,33 +157,29 @@ export default function Dashboard() {
     setToOpen(false);
   };
 
-  const { data: vendors = [], isLoading } = useQuery({
+  const { data: vendors = [], isLoading, error: vendorsError, refetch } = useQuery({
     queryKey: ['dashboard-vendors', user?.id, tenantIds, vendorIds, fromIso, toIso],
-    enabled: !!user?.id && !tenantLoading,
+    enabled: !!user?.id && !tenantLoading && !tenantError,
     queryFn: async (): Promise<VendorRow[]> => {
       if (vendorIds !== null && vendorIds.length === 0) return [];
 
-      let q = supabase
-        .from('vendors')
-        .select('id, reference_number, sap_vendor_code, legal_name, trade_name, account_holder_name, gstin, primary_email, registered_email, status, created_at, tenant_id')
-        .order('created_at', { ascending: false });
-
-      if (fromIso) q = q.gte('created_at', fromIso);
-      if (toIso) q = q.lte('created_at', toIso);
-      if (vendorIds && vendorIds.length > 0) q = q.in('id', vendorIds);
-      if (tenantIds && tenantIds.length > 0) q = q.in('tenant_id', tenantIds);
-
-      const { data, error } = await q;
-      if (error) throw error;
-      const rows = (data ?? []) as VendorRow[];
+      const rows = await readFilteredRows<VendorRow>(vendorIds, tenantIds, (vendors, tenants, from, to) => {
+        let q = supabase.from('vendors')
+          .select('id, reference_number, sap_vendor_code, legal_name, trade_name, account_holder_name, gstin, primary_email, registered_email, status, created_at, tenant_id')
+          .order('created_at', { ascending: false }).order('id');
+        if (fromIso) q = q.gte('created_at', fromIso);
+        if (toIso) q = q.lte('created_at', toIso);
+        if (vendors) q = q.in('id', vendors);
+        if (tenants) q = q.in('tenant_id', tenants);
+        return q.range(from, to);
+      });
+      rows.sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id));
 
       if (rows.length > 0) {
         const ids = rows.map((r) => r.id);
-        const { data: invites } = await supabase
-          .from('vendor_invitations')
-          .select('vendor_id, created_by, email, created_on_behalf, created_at')
-          .in('vendor_id', ids)
-          .order('created_at', { ascending: false });
+        const invites = await readInBatches(ids, (batch, from, to) => supabase
+          .from('vendor_invitations').select('vendor_id, created_by, email, created_on_behalf, created_at')
+          .in('vendor_id', batch).order('created_at', { ascending: false }).order('id').range(from, to));
         const latest = new Map<string, { created_by: string | null; email: string | null; on_behalf: boolean }>();
         (invites ?? []).forEach((inv: any) => {
           if (inv.vendor_id && !latest.has(inv.vendor_id)) {
@@ -198,10 +195,8 @@ export default function Dashboard() {
         );
         const profMap = new Map<string, { name: string | null; email: string | null }>();
         if (buyerIds.length > 0) {
-          const { data: profs } = await supabase
-            .from('profiles')
-            .select('id, full_name, email')
-            .in('id', buyerIds);
+          const profs = await readInBatches(buyerIds, (batch, from, to) => supabase
+            .from('profiles').select('id, full_name, email').in('id', batch).order('id').range(from, to));
           (profs ?? []).forEach((p: any) =>
             profMap.set(p.id, { name: p.full_name ?? null, email: p.email ?? null }),
           );
@@ -406,6 +401,11 @@ export default function Dashboard() {
         </div>
       </header>
 
+      {(tenantError || vendorsError) && <div role="alert" className="text-destructive">
+        Could not load applications: {(tenantError || vendorsError)?.message}
+        {!tenantError && <Button variant="outline" onClick={() => refetch()}>Retry</Button>}
+      </div>}
+
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map((c) => {
           const active = statusFilter === c.key;
@@ -427,11 +427,11 @@ export default function Dashboard() {
                   <p className="text-xs font-semibold text-muted-foreground truncate">
                     {c.label}
                   </p>
-                  {isLoading ? (
+                  {isLoading || tenantLoading ? (
                     <Skeleton className="mt-2 h-9 w-20" />
                   ) : (
                     <div className="mt-1.5 text-[32px] leading-none font-semibold tracking-tight text-foreground">
-                      {c.value}
+                      {tenantError || vendorsError ? '—' : c.value}
                     </div>
                   )}
                 </div>
@@ -485,7 +485,7 @@ export default function Dashboard() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {isLoading ? (
+                {isLoading || tenantLoading ? (
                   <TableRow><TableCell colSpan={20}><ApiLoader label="Loading Applications…" /></TableCell></TableRow>
                 ) : false ? (
                   Array.from({ length: 5 }).map((_, i) => (
@@ -497,6 +497,8 @@ export default function Dashboard() {
                       ))}
                     </TableRow>
                   ))
+                ) : tenantError || vendorsError ? (
+                  <TableRow><TableCell colSpan={7}>Applications could not be loaded.</TableCell></TableRow>
                 ) : filteredVendors.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={7} className="py-10 text-center text-muted-foreground">

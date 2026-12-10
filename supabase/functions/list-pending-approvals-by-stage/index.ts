@@ -1,10 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
 import { requireAuthenticatedUser, authErrorResponse } from '../_shared/auth.ts';
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
+import { readInBatches, readPages } from '../_shared/batched-query.ts';
+import { resolveApprovalBuyer, flowMatchesCompany } from '../_shared/approval-routing.ts';
 
 const STAGE_TO_FLOW_COL: Record<string, string> = {
   SCM_MANAGER: 'scm_manager_user_id',
@@ -52,49 +50,46 @@ Deno.serve(async (req) => {
 
   try {
     const { stage } = await req.json();
-    if (!stage) {
-      return new Response(JSON.stringify({ error: 'stage required' }), {
+    if (!['BUYER', 'SCM_MANAGER', 'SCM_HEAD', 'FINANCE_1', 'FINANCE_2', 'CEO_OFFICE'].includes(stage)) {
+      return new Response(JSON.stringify({ error: 'Valid approval stage required' }), {
         status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
 
-    const admin = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
-    );
+    const url = Deno.env.get('SUPABASE_URL');
+    const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    if (!url || !key) throw new Error('Approval service is not configured.');
+    const admin = createClient(url, key);
+    // Every internal UUID query is bounded too: the gateway also sees these GETs.
+    const load = (table: string, columns: string, column: string, ids: string[], configure = (q: any) => q): Promise<any[]> =>
+      readInBatches(ids, (batch, from, to) => configure(admin.from(table).select(columns).in(column, batch))
+        .order('id').range(from, to));
 
     // ─── BUYER STAGE ──────────────────────────────────────────────────
     if (stage === 'BUYER') {
-      const { data: buyerInvites } = await admin
-        .from('vendor_invitations').select('vendor_id').eq('created_by', auth.userId);
-      const buyerVendorIds = Array.from(new Set((buyerInvites ?? []).map((r: any) => r.vendor_id).filter(Boolean)));
+      const buyerInvites = await readPages<any>((from, to) => admin
+        .from('vendor_invitations').select('vendor_id').eq('created_by', auth.userId).order('id').range(from, to));
+      const buyerVendorIds: string[] = [...new Set(buyerInvites.map((r: any) => r.vendor_id).filter(Boolean))];
       if (buyerVendorIds.length === 0) {
         return new Response(JSON.stringify({ items: [] }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
-      const { data: buyerProgress } = await admin
-        .from('vendor_approval_progress')
-        .select('id, vendor_id, level_number, status, stage, started_at, completed_at, rejection_comments, rejection_from_stage, rejection_at')
-        .eq('stage', 'BUYER').eq('status', 'pending').in('vendor_id', buyerVendorIds);
-      const { data: rejectedVendors } = await admin
-        .from('vendors')
-        .select('id, legal_name, trade_name, account_holder_name, gstin, submitted_at, is_msme_registered, vendor_type, status, last_rejection_comments, last_rejection_stage, last_rejected_at, reference_number, tenant_id, primary_email, registered_email')
-        .in('id', buyerVendorIds).eq('status', 'returned_to_buyer');
-
-      // Latest invitation per vendor (for on-behalf detection + deep-link + tenant).
-      const { data: invsForBuyer } = await admin
-        .from('vendor_invitations')
-        .select('id, vendor_id, created_on_behalf, created_at, tenant_id, email')
-        .in('vendor_id', buyerVendorIds)
-        .order('created_at', { ascending: false });
+      const buyerProgress = await load('vendor_approval_progress',
+        'id, vendor_id, level_number, status, stage, started_at, completed_at, rejection_comments, rejection_from_stage, rejection_at',
+        'vendor_id', buyerVendorIds, q => q.eq('stage', 'BUYER').eq('status', 'pending'));
+      const rejectedVendors = await load('vendors',
+        'id, legal_name, trade_name, account_holder_name, gstin, submitted_at, is_msme_registered, vendor_type, status, last_rejection_comments, last_rejection_stage, last_rejected_at, reference_number, tenant_id, primary_email, registered_email',
+        'id', buyerVendorIds, q => q.eq('status', 'returned_to_buyer'));
+      const invsForBuyer = await load('vendor_invitations',
+        'id, vendor_id, created_on_behalf, created_at, tenant_id, email', 'vendor_id', buyerVendorIds,
+        q => q.order('created_at', { ascending: false }));
       const invByVendor = new Map<string, any>();
       (invsForBuyer ?? []).forEach((inv: any) => {
         if (!invByVendor.has(inv.vendor_id)) invByVendor.set(inv.vendor_id, inv);
       });
 
       const pendingVIds = (buyerProgress ?? []).map((p: any) => p.vendor_id);
-      const { data: vendors } = pendingVIds.length
-        ? await admin.from('vendors').select('id, legal_name, trade_name, account_holder_name, gstin, submitted_at, is_msme_registered, vendor_type, reference_number, tenant_id, primary_email, registered_email').in('id', pendingVIds)
-        : { data: [] as any[] } as any;
+      const vendors = await load('vendors',
+        'id, legal_name, trade_name, account_holder_name, gstin, submitted_at, is_msme_registered, vendor_type, reference_number, tenant_id, primary_email, registered_email', 'id', pendingVIds);
       const vMap = new Map((vendors ?? []).map((v: any) => [v.id, v]));
 
       // Fetch tenant display info for any vendor/invitation tenant referenced.
@@ -103,9 +98,7 @@ Deno.serve(async (req) => {
         ...(rejectedVendors ?? []).map((v: any) => v.tenant_id).filter(Boolean),
         ...(invsForBuyer ?? []).map((i: any) => i.tenant_id).filter(Boolean),
       ]));
-      const { data: buyerTenantRows } = buyerTenantIds.length
-        ? await admin.from('tenants').select('id, name, code').in('id', buyerTenantIds)
-        : { data: [] as any[] } as any;
+      const buyerTenantRows = await load('tenants', 'id, name, code', 'id', buyerTenantIds);
       const btMap = new Map((buyerTenantRows ?? []).map((t: any) => [t.id, t]));
       const tenantLabel = (id: string | null | undefined) => {
         if (!id) return null;
@@ -203,73 +196,62 @@ Deno.serve(async (req) => {
     }
     const skipCol = STAGE_TO_SKIP_COL[stage];
 
-    // 1. Buyers whose flow assigns me to this stage (and stage not skipped).
-    let flowsQ = admin.from('buyer_approval_flows').select('buyer_user_id').eq(userCol, auth.userId);
-    if (skipCol) flowsQ = flowsQ.eq(skipCol, false);
-    const { data: flows } = await flowsQ;
-    const buyerIds = Array.from(new Set((flows ?? []).map((f: any) => f.buyer_user_id).filter(Boolean)));
-    if (buyerIds.length === 0) {
-      return new Response(JSON.stringify({ items: [] }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-    }
-
-    // 2. Vendors invited by those buyers
-    const { data: invites } = await admin
-      .from('vendor_invitations')
-      .select('vendor_id, created_by, tenant_id, created_at, email, created_on_behalf')
-      .in('created_by', buyerIds)
-      .order('created_at', { ascending: false });
-    const vendorIds = Array.from(new Set((invites ?? []).map((i: any) => i.vendor_id).filter(Boolean)));
-    if (vendorIds.length === 0) {
-      return new Response(JSON.stringify({ items: [] }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-    }
-
-    // 3. Pending progress rows for this stage on those vendors
-    const { data: progress } = await admin
-      .from('vendor_approval_progress')
-      .select('id, vendor_id, level_number, status, stage, started_at, completed_at, rejection_comments, rejection_from_stage, rejection_at')
-      .eq('stage', stage).eq('status', 'pending').in('vendor_id', vendorIds);
-    if (!progress || progress.length === 0) {
-      return new Response(JSON.stringify({ items: [] }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-    }
-
-    // 4. Full chain for blockedByPrevious
-    const progressVendorIds = Array.from(new Set(progress.map((p: any) => p.vendor_id)));
-    const { data: allProgress } = await admin
-      .from('vendor_approval_progress')
-      .select('vendor_id, level_number, status')
-      .in('vendor_id', progressVendorIds);
-    const allByVendor = new Map<string, { level_number: number; status: string }[]>();
-    (allProgress ?? []).forEach((p: any) => {
-      const arr = allByVendor.get(p.vendor_id) ?? [];
-      arr.push({ level_number: p.level_number, status: p.status });
-      allByVendor.set(p.vendor_id, arr);
+    // Only authenticated, configured and non-skipped buyer/company routes are eligible.
+    const flows = await readPages<any>((from, to) => {
+      let q = admin.from('buyer_approval_flows').select('*').eq(userCol, auth.userId);
+      if (skipCol) q = q.eq(skipCol, false);
+      return q.order('id').range(from, to);
     });
-
-    const { data: vendors } = await admin
-      .from('vendors')
-      .select('id, legal_name, trade_name, account_holder_name, gstin, submitted_at, is_msme_registered, vendor_type, tenant_id, reference_number, primary_email, registered_email')
-      .in('id', progressVendorIds);
-    const vMap = new Map((vendors ?? []).map((v: any) => [v.id, v]));
-
+    const buyerIds: string[] = [...new Set(flows.map(f => f.buyer_user_id).filter(Boolean))];
+    if (!buyerIds.length) return new Response(JSON.stringify({ items: [] }), {
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+    const inviteColumns = 'id, vendor_id, created_by, tenant_id, created_at, email, created_on_behalf';
+    const routedInvites = await load('vendor_invitations', inviteColumns, 'created_by', buyerIds);
+    const vendorColumns = 'id, user_id, invitation_id, legal_name, trade_name, account_holder_name, gstin, submitted_at, is_msme_registered, vendor_type, tenant_id, reference_number, primary_email, registered_email';
+    const candidates = [
+      ...await load('vendors', vendorColumns, 'id', routedInvites.map(i => i.vendor_id).filter(Boolean)),
+      ...await load('vendors', vendorColumns, 'invitation_id', routedInvites.map(i => i.id)),
+      ...await load('vendors', vendorColumns, 'user_id', buyerIds),
+    ];
+    const candidateMap = new Map(candidates.map(v => [v.id, v]));
+    // Re-read all linked invitations, not just those of eligible buyers, to avoid
+    // allowing a creator fallback to override a newer buyer assignment.
+    const invites = [
+      ...await load('vendor_invitations', inviteColumns, 'vendor_id', [...candidateMap.keys()]),
+      ...await load('vendor_invitations', inviteColumns, 'id', candidates.map(v => v.invitation_id).filter(Boolean)),
+    ].sort((a, b) => b.created_at.localeCompare(a.created_at));
+    const byInvitation = new Map(invites.map(i => [i.id, i]));
     const inviteByVendor = new Map<string, any>();
-    (invites ?? []).forEach((inv: any) => {
-      if (!inviteByVendor.has(inv.vendor_id)) inviteByVendor.set(inv.vendor_id, inv);
+    for (const vendor of candidateMap.values()) {
+      const invite = byInvitation.get(vendor.invitation_id) ?? invites.find(i => i.vendor_id === vendor.id);
+      if (invite) inviteByVendor.set(vendor.id, invite);
+    }
+    const vendors = [...candidateMap.values()].filter(v => {
+      const buyerId = resolveApprovalBuyer(v, inviteByVendor.get(v.id));
+      return flows.some(f => f.buyer_user_id === buyerId && flowMatchesCompany(f, v.tenant_id));
     });
-
-    const tenantIds = Array.from(new Set([
-      ...(vendors ?? []).map((v: any) => v.tenant_id).filter(Boolean),
-      ...(invites ?? []).map((i: any) => i.tenant_id).filter(Boolean),
-    ]));
-    const { data: tenantsRows } = tenantIds.length
-      ? await admin.from('tenants').select('id, name, code').in('id', tenantIds)
-      : { data: [] as any[] } as any;
-    const tMap = new Map((tenantsRows ?? []).map((t: any) => [t.id, t]));
-
-    const buyerProfileIds = Array.from(new Set((invites ?? []).map((i: any) => i.created_by).filter(Boolean)));
-    const { data: buyerProfiles } = buyerProfileIds.length
-      ? await admin.from('profiles').select('id, full_name, email').in('id', buyerProfileIds)
-      : { data: [] as any[] } as any;
-    const buyerMap = new Map((buyerProfiles ?? []).map((p: any) => [p.id, p]));
+    const vMap = new Map(vendors.map(v => [v.id, v]));
+    const vendorIds = vendors.map(v => v.id);
+    // Never fabricate or re-seed progress: only existing pending stages are actionable.
+    const progress = await load('vendor_approval_progress',
+      'id, vendor_id, level_number, status, stage, started_at, completed_at, rejection_comments, rejection_from_stage, rejection_at',
+      'vendor_id', vendorIds, q => q.eq('stage', stage).eq('status', 'pending'));
+    const progressVendorIds: string[] = [...new Set(progress.map(p => p.vendor_id))];
+    const allProgress = await load('vendor_approval_progress', 'vendor_id, level_number, status', 'vendor_id', progressVendorIds);
+    const allByVendor = new Map<string, { level_number: number; status: string }[]>();
+    allProgress.forEach(p => {
+      const chain = allByVendor.get(p.vendor_id) ?? [];
+      chain.push({ level_number: p.level_number, status: p.status });
+      allByVendor.set(p.vendor_id, chain);
+    });
+    const tenantIds: string[] = [...new Set([
+      ...vendors.map(v => v.tenant_id), ...invites.map(i => i.tenant_id),
+    ].filter(Boolean))];
+    const tenantsRows = await load('tenants', 'id, name, code', 'id', tenantIds);
+    const tMap = new Map(tenantsRows.map(t => [t.id, t]));
+    const buyerProfiles = await load('profiles', 'id, full_name, email', 'id', buyerIds);
+    const buyerMap = new Map(buyerProfiles.map(p => [p.id, p]));
 
     const items = progress.map((p: any) => {
       const v: any = vMap.get(p.vendor_id);
@@ -277,7 +259,8 @@ Deno.serve(async (req) => {
       const blockedByPrevious = chain.some((r) => r.level_number < p.level_number && r.status !== 'approved');
       const isIntl = v?.vendor_type === 'international';
       const inv = inviteByVendor.get(p.vendor_id);
-      const buyer = inv?.created_by ? buyerMap.get(inv.created_by) : null;
+      const buyerId = resolveApprovalBuyer(v, inv);
+      const buyer = buyerId ? buyerMap.get(buyerId) : null;
       const vendorTenant = v?.tenant_id ? tMap.get(v.tenant_id) : null;
       const inviteTenant = inv?.tenant_id ? tMap.get(inv.tenant_id) : null;
       return {
@@ -319,7 +302,7 @@ Deno.serve(async (req) => {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   } catch (err: any) {
-    return new Response(JSON.stringify({ error: err.message }), {
+    return new Response(JSON.stringify({ error: `Could not load approvals: ${err.message}` }), {
       status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }

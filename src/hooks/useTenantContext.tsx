@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, useMemo, useCallback, R
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { readInBatches } from '@/lib/batchedQuery';
 
 interface TenantOption {
   id: string;
@@ -37,6 +38,7 @@ interface TenantContextValue {
    */
   scopedVendorIds: string[] | null;
   isLoading: boolean;
+  error: Error | null;
 }
 
 const TenantContext = createContext<TenantContextValue | undefined>(undefined);
@@ -53,11 +55,11 @@ const STAGE_APPROVER_ROLE_NAMES = new Set(
 );
 
 export function TenantProvider({ children }: { children: ReactNode }) {
-  const { user, userRole } = useAuth();
+  const { user, userRole, loading: authLoading, rolesLoading } = useAuth();
   const isBuiltInAdmin = userRole === 'sharvi_admin' || userRole === 'admin';
 
   // Load custom-role names assigned to the user.
-  const { data: customRoleNames = [] } = useQuery({
+  const { data: customRoleNames = [], isLoading: customRolesLoading, error: customRolesError } = useQuery({
     queryKey: ['my-custom-role-names', user?.id],
     queryFn: async (): Promise<string[]> => {
       if (!user?.id) return [];
@@ -69,7 +71,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       return (data || [])
         .map((r: any) => r?.custom_roles)
         .filter((c: any) => c && c.is_active)
-        .map((c: any) => String(c.name).toLowerCase());
+        .map((c: any) => String(c.name).trim().toLowerCase());
     },
     enabled: !!user?.id,
     staleTime: 5 * 60 * 1000,
@@ -98,7 +100,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   );
 
   // SCM CO vendor scoping (vendors invited by a mapped buyer OR routed via buyer_approval_flows).
-  const { data: scmManagerVendorIds = null } = useQuery({
+  const { data: scmManagerVendorIds = null, isLoading: scmScopeLoading, error: scmScopeError } = useQuery({
     queryKey: ['scm-manager-vendor-ids', user?.id],
     queryFn: async (): Promise<string[]> => {
       if (!user?.id) return [];
@@ -119,13 +121,12 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       (flows ?? []).forEach((f: any) => f.buyer_user_id && buyerIds.add(f.buyer_user_id));
 
       if (buyerIds.size === 0) return [];
-      const { data: invites, error: iErr } = await supabase
-        .from('vendor_invitations')
-        .select('vendor_id')
-        .in('created_by', Array.from(buyerIds))
-        .not('vendor_id', 'is', null);
-      if (iErr) throw iErr;
-      return Array.from(new Set((invites ?? []).map((r: any) => r.vendor_id))).filter(Boolean);
+      const invites = await readInBatches(Array.from(buyerIds), (batch, from, to) => supabase
+        .from('vendor_invitations').select('vendor_id').in('created_by', batch)
+        .not('vendor_id', 'is', null).order('id').range(from, to));
+      const creators = await readInBatches(Array.from(buyerIds), (batch, from, to) => supabase
+        .from('vendors').select('id').in('user_id', batch).order('id').range(from, to));
+      return [...new Set([...invites.map(r => r.vendor_id).filter((id): id is string => !!id), ...creators.map(r => r.id)])];
     },
     enabled: !!user?.id && isScmManager && !isCrossTenantReviewer && !isSuperAdmin,
     staleTime: 60 * 1000,
@@ -138,7 +139,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   const needsScopedIds =
     !!user?.id && !isSuperAdmin && !isCrossTenantReviewer && (isStageApprover || isBuyerRole);
 
-  const { data: scopedVendorIds = null } = useQuery({
+  const { data: scopedVendorIds = null, isLoading: scopeLoading, error: scopeError } = useQuery({
     queryKey: ['scoped-vendor-ids', user?.id, isStageApprover, isBuyerRole],
     queryFn: async (): Promise<string[]> => {
       if (!user?.id) return [];
@@ -152,6 +153,9 @@ export function TenantProvider({ children }: { children: ReactNode }) {
           .not('vendor_id', 'is', null);
         if (error) throw error;
         (data ?? []).forEach((r: any) => r.vendor_id && ids.add(r.vendor_id));
+        const { data: creators, error: creatorError } = await supabase.from('vendors').select('id').eq('user_id', user.id);
+        if (creatorError) throw creatorError;
+        creators?.forEach(r => ids.add(r.id));
       }
 
       if (isStageApprover) {
@@ -171,13 +175,13 @@ export function TenantProvider({ children }: { children: ReactNode }) {
           new Set((flows ?? []).map((f: any) => f.buyer_user_id).filter(Boolean)),
         );
         if (buyerIds.length > 0) {
-          const { data: invites, error: iErr } = await supabase
-            .from('vendor_invitations')
-            .select('vendor_id')
-            .in('created_by', buyerIds)
-            .not('vendor_id', 'is', null);
-          if (iErr) throw iErr;
-          (invites ?? []).forEach((r: any) => r.vendor_id && ids.add(r.vendor_id));
+          const invites = await readInBatches(buyerIds, (batch, from, to) => supabase
+            .from('vendor_invitations').select('vendor_id').in('created_by', batch)
+            .not('vendor_id', 'is', null).order('id').range(from, to));
+          const creators = await readInBatches(buyerIds, (batch, from, to) => supabase
+            .from('vendors').select('id').in('user_id', batch).order('id').range(from, to));
+          invites.forEach(r => r.vendor_id && ids.add(r.vendor_id));
+          creators.forEach(r => ids.add(r.id));
         }
       }
 
@@ -219,7 +223,7 @@ export function TenantProvider({ children }: { children: ReactNode }) {
   // them in User Management (with a fallback to all tenants when nothing is assigned).
   const seesAllTenants = isSuperAdmin;
 
-  const { data: myTenants = [], isLoading } = useQuery({
+  const { data: myTenants = [], isLoading, error: tenantsError } = useQuery({
     queryKey: ['my-tenants', user?.id, seesAllTenants, isCrossTenantReviewer],
     queryFn: async (): Promise<TenantOption[]> => {
       if (!user?.id) return [];
@@ -305,6 +309,9 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     persistSelection(next);
   }, []);
 
+  const contextLoading = authLoading || rolesLoading || customRolesLoading || isLoading || (needsScopedIds && scopeLoading) || (isScmManager && scmScopeLoading);
+  const contextError = customRolesError || tenantsError || scopeError || scmScopeError;
+
   const value = useMemo<TenantContextValue>(
     () => ({
       myTenants, myTenantIds, activeTenantId, setActiveTenantId,
@@ -314,12 +321,13 @@ export function TenantProvider({ children }: { children: ReactNode }) {
         ? (scmManagerVendorIds ?? [])
         : null,
       scopedVendorIds: needsScopedIds ? (scopedVendorIds ?? []) : null,
-      isLoading,
+      isLoading: contextLoading,
+      error: contextError,
     }),
     [myTenants, myTenantIds, activeTenantId, setActiveTenantId,
      activeTenantIds, setActiveTenantIds,
      isSuperAdmin, isCrossTenantReviewer, isScmManager, isStageApprover, isBuyerRole,
-     scmManagerVendorIds, scopedVendorIds, needsScopedIds, isLoading],
+     scmManagerVendorIds, scopedVendorIds, needsScopedIds, contextLoading, contextError],
   );
 
   return <TenantContext.Provider value={value}>{children}</TenantContext.Provider>;
@@ -333,7 +341,7 @@ export function useTenantContext() {
       activeTenantIds: null, setActiveTenantIds: () => {},
       isSuperAdmin: false, isCrossTenantReviewer: false, isScmManager: false,
       isStageApprover: false, isBuyerRole: false,
-      scmManagerVendorIds: null, scopedVendorIds: null, isLoading: false,
+      scmManagerVendorIds: null, scopedVendorIds: null, isLoading: false, error: null,
     } as TenantContextValue;
   }
   return ctx;
@@ -356,8 +364,11 @@ export function useTenantFilter(): {
   const {
     myTenantIds, activeTenantId, isSuperAdmin, isCrossTenantReviewer,
     isScmManager, isStageApprover, isBuyerRole,
-    scmManagerVendorIds, scopedVendorIds,
+    scmManagerVendorIds, scopedVendorIds, isLoading, error,
   } = useTenantContext();
+
+  // Fail closed until authenticated roles and routed scope are known.
+  if (isLoading || error) return { tenantIds: [], activeTenantId: null, vendorIds: [] };
 
   // 1. Admin / SAP Team — everything.
   if (isSuperAdmin || isCrossTenantReviewer) {

@@ -46,19 +46,28 @@ export function usePendingApprovalsByStage(stage: ApprovalStage) {
   const { user } = useAuth();
   const [items, setItems] = useState<StageApprovalItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    if (!user) return;
+    if (!user) { setItems([]); setLoading(false); return; }
     setLoading(true);
+    setLoadError(null);
     try {
       const { data, error } = await supabase.functions.invoke(
         'list-pending-approvals-by-stage',
         { body: { stage } },
       );
-      if (error) throw error;
+      if (error) {
+        const response = (error as { context?: Response }).context;
+        const payload = response ? await response.clone().json().catch(() => null) : null;
+        throw new Error(payload?.error || error.message);
+      }
+      if (data?.error) throw new Error(data.error);
+      if (!Array.isArray(data?.items)) throw new Error('Invalid approval response.');
       setItems((data?.items ?? []) as StageApprovalItem[]);
     } catch (err) {
       console.error('list-pending-approvals-by-stage failed', err);
+      setLoadError(err instanceof Error ? err.message : 'Could not load approvals.');
       setItems([]);
     } finally {
       setLoading(false);
@@ -67,5 +76,5 @@ export function usePendingApprovalsByStage(stage: ApprovalStage) {
 
   useEffect(() => { load(); }, [load]);
 
-  return { items, loading, refresh: load };
+  return { items, loading, error: loadError, refresh: load };
 }

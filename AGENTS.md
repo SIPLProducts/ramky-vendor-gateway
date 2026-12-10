@@ -18,3 +18,6 @@
 - Keep document image orientation inside a source-keyed preview component and fit rotated natural dimensions to its viewport; this resets viewing state without rewriting stored files or changing download authorization.- Invitation link opened ≠ submitted; submitted screen requires a linked vendor record (VendorRegistration token flow).
 - User Audit Report aggregates per-user vendor, approval, pending-queue and audit-log data client-side under existing RLS, so admins see only what their visibility rules already allow.
 - Bundle loader/brand images as local imports, not CDN asset pointers, because on-premise servers serve only dist/ and cannot reach CDN paths.
+
+- Bound and paginate UUID-filtered dashboard and approval queries without removing visibility/date filters; wait for role and scope resolution so proxy URI limits and partial results cannot hide applications.
+- Resolve queue and action buyers consistently from linked/latest invitations, then legacy vendor creators, under non-skipped buyer/company routing; preserve existing progress and surface lookup errors rather than reporting an empty queue.

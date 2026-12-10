@@ -42,7 +42,7 @@ export function StageApprovalView({ stage, title, subtitle, Icon, extraPanel }: 
   const navigate = useNavigate();
   const { myTenantIds, activeTenantIds } = useTenantContext();
 
-  const { items: rawItems, loading, refresh } = usePendingApprovalsByStage(stage);
+  const { items: rawItems, loading, error: loadError, refresh } = usePendingApprovalsByStage(stage);
 
   const isBuyer = stage === 'BUYER';
 
@@ -286,6 +286,7 @@ export function StageApprovalView({ stage, title, subtitle, Icon, extraPanel }: 
                 <TableRow key={i}><TableCell colSpan={colSpan}><Skeleton className="h-6 w-full" /></TableCell></TableRow>
               ));
             }
+            if (loadError) return <TableRow><TableCell colSpan={colSpan} role="alert" className="text-destructive">{loadError}<Button variant="outline" onClick={refresh}>Retry</Button></TableCell></TableRow>;
             if (rows.length === 0) {
               return (
                 <TableRow><TableCell colSpan={colSpan} className="text-center text-muted-foreground py-8">
