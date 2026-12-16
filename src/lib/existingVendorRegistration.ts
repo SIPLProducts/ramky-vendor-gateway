@@ -141,7 +141,12 @@ export function existingVendorKycResults(formData: VendorFormData) {
   return {
     pan: {
       verified: !!formData.statutory.pan,
+      input: { pan: formData.statutory.pan, number: formData.statutory.pan, name: formData.statutory.panHolderName },
       data: {
+        pan: formData.statutory.pan,
+        number: formData.statutory.pan,
+        name: formData.statutory.panHolderName,
+        legal_name: formData.organization.legalName,
         pan_status: formData.statutory.panStatus,
         aadhaar_linked: formData.statutory.panAadhaarLinked === true,
         pan_comprehensive_verified_at: formData.statutory.panComprehensiveVerifiedAt,
@@ -150,13 +155,19 @@ export function existingVendorKycResults(formData: VendorFormData) {
     gst: {
       verified: formData.statutory.isGstRegistered ? !!formData.statutory.gstin : false,
       skipped: !formData.statutory.isGstRegistered,
+      input: { gstin: formData.statutory.gstin, name: formData.organization.legalName, trade_name: formData.organization.tradeName },
+      data: { gstin: formData.statutory.gstin, legal_name: formData.organization.legalName, trade_name: formData.organization.tradeName },
     },
     msme: {
       verified: formData.statutory.isMsmeRegistered ? !!formData.statutory.msmeNumber : false,
       skipped: !formData.statutory.isMsmeRegistered,
+      input: { msme: formData.statutory.msmeNumber, udyamNumber: formData.statutory.msmeNumber, name: formData.statutory.msmeEnterpriseName },
+      data: { msme: formData.statutory.msmeNumber, udyamNumber: formData.statutory.msmeNumber, name: formData.statutory.msmeEnterpriseName },
     },
     bank: {
       verified: !!(formData.bank.accountNumber && formData.bank.ifscCode),
+      input: { account: formData.bank.accountNumber, accountNumber: formData.bank.accountNumber, ifsc: formData.bank.ifscCode, ifsc_code: formData.bank.ifscCode, name: formData.bank.accountHolderName },
+      data: { account: formData.bank.accountNumber, accountNumber: formData.bank.accountNumber, ifsc: formData.bank.ifscCode, ifsc_code: formData.bank.ifscCode, bank_name: formData.bank.bankName },
     },
   };
 }

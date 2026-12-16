@@ -17,6 +17,7 @@ interface SubmissionSuccessDialogProps {
   status?: "success" | "failure";
   vendorIdentity?: VendorIdentity | null;
   errorMessage?: string | null;
+  successMessage?: string;
   /** @deprecated use status="failure" */
   notifyFailed?: boolean;
 }
@@ -28,6 +29,7 @@ export function SubmissionSuccessDialog({
   status,
   vendorIdentity,
   errorMessage,
+  successMessage,
   notifyFailed,
 }: SubmissionSuccessDialogProps) {
   const resolvedStatus: "success" | "failure" =
@@ -56,8 +58,7 @@ export function SubmissionSuccessDialog({
           {isSuccess ? (
             <>
               <p>
-                Your application has been received successfully. An email has been
-                sent to the respective buyer and configured email IDs.
+                {successMessage || "Your application has been received successfully. An email has been sent to the respective buyer and configured email IDs."}
               </p>
               <p>Thank you.</p>
             </>

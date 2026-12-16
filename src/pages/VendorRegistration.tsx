@@ -301,6 +301,7 @@ export default function VendorRegistration({
   // hook below scopes correctly even when the bootstrap effect didn't run
   // (e.g. user refreshed the page after the initial Create Vendor click).
   useEffect(() => {
+    if (isExistingMode) return;
     const fromUrl = searchParams.get('onBehalfOf');
     if (fromUrl && !onBehalfInvitationId) {
       setOnBehalfInvitationId(fromUrl);
@@ -828,6 +829,18 @@ export default function VendorRegistration({
   const isFirstStep = currentStep === 1;
   const lastStepId = registrationSteps[registrationSteps.length - 1]?.id ?? 5;
   const isLastStep = currentStep === lastStepId;
+  const isExistingClarification = isExistingMode && existingRecord?.status === 'clarification_pending';
+  const existingClarificationFields = existingRecord?.clarification_fields ?? [];
+  const currentStepClarificationKeys = currentStep === 1
+    ? ['pan', 'gst', 'gstin', 'msme', 'msme_number', 'bank', 'account_number', 'ifsc_code', 'legal_name', 'trade_name']
+    : currentStep === 2
+      ? ['legal_name', 'trade_name']
+      : currentStep === 3
+        ? ['address', 'registered_address']
+        : currentStep === 4
+          ? ['financial', 'infrastructure', 'qhse']
+          : [(registrationSteps.find((step) => step.id === currentStep) as { stepKey?: string } | undefined)?.stepKey || ''];
+  const isCurrentStepEditable = !isExistingClarification || isLastStep || existingClarificationFields.some((field) => currentStepClarificationKeys.includes(field));
 
   useEffect(() => {
     if (existingFormData && vendorStatus && !formDataLoadedRef.current) {
@@ -1789,8 +1802,8 @@ export default function VendorRegistration({
     );
   }
 
-  const canProceed = canProceedFromCurrentStep();
-  const validationMessage = getValidationMessage();
+  const canProceed = isCurrentStepEditable && canProceedFromCurrentStep();
+  const validationMessage = !isCurrentStepEditable ? 'This step was not reopened for clarification.' : getValidationMessage();
 
   // Gating screen — choose vendor type BEFORE showing the registration tabs
   if (!vendorTypeChosen && !isSubmitted) {
@@ -2025,7 +2038,7 @@ export default function VendorRegistration({
             )}
 
             {/* Form Content */}
-            <div className="p-3 sm:p-5" key={`step-${formData.vendorType}-${resetNonce}`}>
+            <fieldset disabled={!isCurrentStepEditable} className="p-3 sm:p-5" key={`step-${formData.vendorType}-${resetNonce}`}>
               {/* Step 1 stays mounted across navigation so in-progress KYC
                   inputs (MSME manual entry, picked files, OCR previews, etc.)
                   survive when the user moves to another step and returns. */}
@@ -2047,7 +2060,7 @@ export default function VendorRegistration({
                 )}
               </div>
               {currentStep !== 1 && renderStep()}
-            </div>
+            </fieldset>
 
 
             {/* Action Bar - Inside Card */}
@@ -2180,6 +2193,7 @@ export default function VendorRegistration({
         status={submissionSuccess.status}
         vendorIdentity={submissionSuccess.vendorIdentity}
         errorMessage={submissionSuccess.errorMessage}
+        successMessage={isExistingMode ? 'Your existing-vendor registration has been submitted successfully. The configured approval or reconciliation process can now continue.' : undefined}
         onClose={handleSubmissionDialogClose}
       />
       <AlertDialog

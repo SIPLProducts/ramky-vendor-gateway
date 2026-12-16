@@ -5,7 +5,7 @@
 Process B is separate from New Vendor Onboarding. It adds:
 
 - New Vendor / Existing Vendor invitation sub-tabs, SAP vendor-code lookup, validity and per-invitation approval routing.
-- A token-protected `/revalidate-vendor` page with PAN, GST, MSME/Udyam and bank verification, draft saving, declaration and clarification-only editing.
+- A token-protected `/revalidate-vendor` page that reuses the full Vendor Registration Form, with read-only Existing Vendor Code/Name, PAN, GST, MSME/Udyam and bank verification, all organization/contact/financial steps, draft saving, declaration and clarification-only editing.
 - Separate revalidation records, documents, approval progress and audit events. New-vendor `vendors` and `vendor_approval_progress` records are not changed by Process B.
 - User Management process filters, Role Permissions and Custom Roles tabs. Existing invitation access is inherited by both invitation processes; existing SAP Sync access is inherited by reconciliation until an administrator sets an explicit process permission.
 - Existing Vendor Approval queues using the shared buyer/company matrix, plus a reconciliation workbench with three-way comparison, mandatory discrepancy resolution and bank maker-checker review.
@@ -66,6 +66,7 @@ Required shared files include:
 
 - `_shared/existing-vendor.ts`
 - `_shared/existing-vendor-reconciliation.ts`
+- `_shared/existing-vendor-registration.ts`
 - `_shared/sap-success.ts`
 - `_shared/approval-routing.ts`
 - `_shared/batched-query.ts`
@@ -92,6 +93,8 @@ Main additions and integrations:
 - `src/pages/ExistingVendorApprovals.tsx`
 - `src/pages/ExistingVendorReconciliation.tsx`
 - `src/lib/existingVendorReconciliation.ts`
+- `src/lib/existingVendorRegistration.ts`
+- `src/lib/vendorRegistrationDefaults.ts`
 - `src/pages/AdminInvitations.tsx`
 - `src/pages/UserManagement.tsx`
 - `src/pages/RolePermissions.tsx`
@@ -134,7 +137,7 @@ Invitation email uses the existing `smtp_email_configs`: the inviter's sender co
 1. Sign in with a role that previously had Vendor Invitations and SAP Sync access. Confirm New Vendor and Existing Vendor tabs and reconciliation access are present.
 2. In User Management, filter New Vendor and Existing Vendor access. In Role Permissions and Custom Roles, confirm inherited access and process sub-tabs. Change one explicit permission and confirm legacy fallback no longer overrides it.
 3. Create an Existing Vendor invitation using a real Quality SAP code. Confirm Lookup sends LINK_GET=X, fills Vendor Name from VEND_NAME, automatically selects the accessible company by COMP_CODE and displays COMP_NAME. Then confirm validity, Direct to Reconciliation routing, email and secure link. Repeat with Create Vendor on behalf and test DETAIL_GET=X during reconciliation refresh.
-4. Open the link in a fresh browser. Upload and verify real PAN, GST and bank documents; test MSME registered and not registered paths. Save a draft and reopen it.
+4. Open the link in a fresh browser. Confirm the full shared Vendor Registration Form appears with auto-populated read-only Existing Vendor Code and Existing Vendor Name. Upload and verify real PAN, GST and bank documents; test MSME registered and not registered paths. Complete organization, contact, financial and review steps. Save a draft and reopen it. Repeat through Create Vendor on behalf.
 5. Confirm a failed replacement leaves the accepted document and verification untouched. Submit and verify status `reconciliation_pending`.
 6. Create a Standard Approval invitation. Confirm the shared matrix creates Buyer, SCM CO, SCM Head, Finance 1 and Finance 2 stages, skipping CEO Office when MSME is not registered. Approve in order with comments and verify reconciliation unlocks only at the end.
 7. In reconciliation, resolve every mismatch. Confirm bank acceptance requires a second reviewer. Test Request Clarification and verify only selected sections are editable by the vendor.
@@ -173,3 +176,13 @@ The active **Existing Vendor Details** configuration now has the same middleware
 The invitation, on-behalf and invitation-action popups now read the backend JSON error response instead of showing only the generic non-2xx SDK message.
 
 Verification: 34 focused frontend/backend tests passed, including missing-proxy fallback behavior and specific JSON error extraction. A fresh signed-in browser Lookup reached the deployed function and middleware and displayed the actual middleware error in the toast with no page errors. The middleware returned HTTP 502 because its connection to the configured SAP host timed out (`ETIMEDOUT`), so successful live autofill remains blocked by the middleware-to-SAP network path, not by the missing portal configuration. No invitation was created during this check.
+
+## Shared Vendor Registration Form update
+
+Existing Vendor Invitation and Create Vendor now render the same full `VendorRegistration` form as New Vendor Onboarding. Existing Vendor Code and Existing Vendor Name are read-only and come from the authorized revalidation/SAP record. The complete form and custom-step values remain in `existing_vendor_revalidations.vendor_submitted_data`; documents remain in `existing_vendor_documents` and the private `existing-vendor-documents` bucket. The existing-mode adapter never writes New Vendor `vendors`, `vendor_documents`, `vendor_validations` or approval records.
+
+Apply `drizzle/migrations/0008_add_existing_vendor_registration_identity.sql`; the deployment script copies it as `20261216092000_add_existing_vendor_registration_identity.sql`. It adds and backfills `existing_vendor_code` and `existing_vendor_name`, then widens the Existing Vendor document-type allowlist for the shared form. Existing access policies are unchanged.
+
+Deploy `manage-existing-vendor-invitations`, `manage-existing-vendor-revalidation`, `manage-existing-vendor-reconciliation`, `sync-existing-vendor-sap`, `_shared/existing-vendor-registration.ts` and `_shared/existing-vendor-reconciliation.ts`. Replace the complete frontend `dist/`. Verify both entry links, read-only identity values, full-form draft/resume/submission, legacy draft hydration, clarification restrictions, Direct To Reconciliation, Standard Approval, nested reconciliation values, private downloads and New Vendor regression behavior.
+
+Verification: 45 focused tests passed. A real isolated on-behalf draft saved, reloaded and submitted to `reconciliation_pending`; the database retained Existing Vendor Code `4027159`, Existing Vendor Name `TEST BROK`, the full-form marker and four private document records, with no vendor-user assignment. All test rows and private files were removed afterward. Controlled browser checks also passed for the ordinary invitation link and unchanged New Vendor form, with no page errors. Live Quality SAP/KYC/SMTP/DMS verification and self-hosted deployment remain pending.

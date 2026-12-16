@@ -278,6 +278,14 @@ if [[ $SKIP_MIG -eq 0 && -d "$SOURCE_DIR/supabase/migrations" ]]; then
     exit 1
   fi
 
+  SHARED_REGISTRATION_MIGRATION="$SOURCE_DIR/drizzle/migrations/0008_add_existing_vendor_registration_identity.sql"
+  if [[ -f "$SHARED_REGISTRATION_MIGRATION" ]]; then
+    cp -f "$SHARED_REGISTRATION_MIGRATION" "$MIG_DIR/20261216092000_add_existing_vendor_registration_identity.sql"
+  else
+    echo "ERROR: required Existing Vendor shared registration migration is missing." >&2
+    exit 1
+  fi
+
   RUNNER="$APP_ROOT/run-migrations.sh"
   # Always refresh the runner so deployment fixes are not hidden by an older copy.
   cp -f "$SOURCE_DIR/scripts/selfhost/run-migrations.sh" "$RUNNER"

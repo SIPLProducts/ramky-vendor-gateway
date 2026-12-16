@@ -11,13 +11,13 @@ export interface Revalidation {
 }
 
 const PATHS: Record<Field, string[][]> = {
-  legal_name: [['legal_name'], ['legalName'], ['name'], ['gst', 'name'], ['gst', 'legalName'], ['pan', 'name']],
-  trade_name: [['trade_name'], ['tradeName'], ['gst', 'trade_name'], ['gst', 'tradeName']],
-  pan: [['pan'], ['pan', 'pan'], ['pan', 'number']],
-  gstin: [['gstin'], ['gst', 'gstin']],
-  msme_number: [['msme_number'], ['udyamNumber'], ['msme', 'msme'], ['msme', 'udyamNumber']],
-  account_number: [['account_number'], ['accountNumber'], ['bank', 'account'], ['bank', 'accountNumber']],
-  ifsc_code: [['ifsc_code'], ['ifsc'], ['bank', 'ifsc']],
+  legal_name: [['legal_name'], ['legalName'], ['name'], ['organization', 'legalName'], ['international', 'company', 'companyName'], ['gst', 'name'], ['gst', 'legalName'], ['pan', 'name']],
+  trade_name: [['trade_name'], ['tradeName'], ['organization', 'tradeName'], ['gst', 'trade_name'], ['gst', 'tradeName']],
+  pan: [['pan'], ['statutory', 'pan'], ['pan', 'pan'], ['pan', 'number']],
+  gstin: [['gstin'], ['statutory', 'gstin'], ['gst', 'gstin']],
+  msme_number: [['msme_number'], ['statutory', 'msmeNumber'], ['udyamNumber'], ['msme', 'msme'], ['msme', 'udyamNumber']],
+  account_number: [['account_number'], ['accountNumber'], ['bank', 'accountNumber'], ['international', 'bank', 'accountNumber'], ['bank', 'account']],
+  ifsc_code: [['ifsc_code'], ['ifsc'], ['bank', 'ifscCode'], ['international', 'bank', 'swiftCode'], ['bank', 'ifsc']],
 };
 export function sourceValue(source: Values | undefined, field: Field): unknown {
   if (!source) return '';
@@ -43,7 +43,7 @@ export function kycValue(record: Revalidation, field: Field): { verified: boolea
   const entry = record.kyc_api_results?.[section] || record.kyc_api_results?.[field];
   if (!entry) return { verified: false, value: '' };
   const keyByField: Record<Field, string[]> = {
-    legal_name: ['name', 'legal_name', 'holder_name'], trade_name: ['trade_name', 'tradeName'], pan: ['pan', 'number'], gstin: ['gstin'], msme_number: ['msme', 'udyamNumber'], account_number: ['account', 'accountNumber'], ifsc_code: ['ifsc', 'ifsc_code'],
+    legal_name: ['name', 'legal_name', 'holder_name'], trade_name: ['trade_name', 'tradeName'], pan: ['pan', 'number'], gstin: ['gstin'], msme_number: ['msme', 'udyamNumber'], account_number: ['account', 'accountNumber'], ifsc_code: ['ifsc', 'ifsc_code', 'ifscCode'],
   };
   let value = entry.value;
   for (const key of keyByField[field]) value = value || entry.input?.[key] || entry.data?.[key];

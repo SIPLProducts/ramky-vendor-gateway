@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { FIELDS, normalize, displayValue, compareField, reconciliationReadiness } from './existingVendorReconciliation.ts';
+import { FIELDS, normalize, displayValue, compareField, reconciliationReadiness, sourceValue, kycValue } from './existingVendorReconciliation.ts';
 const base = () => ({ id: 'one', status: 'under_review', sap_master_snapshot: {}, current_sap_snapshot: {}, vendor_submitted_data: {}, kyc_api_results: {}, reconciliation_decisions: {} });
 describe('Existing Vendor Comparison', () => {
   test('normalizes names without removing meaningful punctuation', () => {
@@ -48,6 +48,21 @@ describe('Existing Vendor Comparison', () => {
     r.clarification_fields = ['pan']; expect(compareField(r, 'pan').result).toBe('clarification_requested');
     expect(reconciliationReadiness(r).ready).toBe(false);
     r.clarification_fields = []; r.status = 'completed'; expect(reconciliationReadiness(r).ready).toBe(false);
+  });
+  test('reads shared-form values and their KYC verification payloads', () => {
+    const r = base();
+    r.vendor_submitted_data = {
+      organization: { legalName: 'TEST BROK', tradeName: 'BROK' },
+      statutory: { pan: 'ABCDE1234F', gstin: '36ABCDE1234F1Z5', msmeNumber: 'UDYAM-TS-01-1234567' },
+      bank: { accountNumber: '1234567890', ifscCode: 'HDFC0000001' },
+    };
+    r.kyc_api_results.pan = { verified: true, input: { pan: 'ABCDE1234F', name: 'TEST BROK' } };
+    r.kyc_api_results.bank = { verified: true, input: { accountNumber: '1234567890', ifscCode: 'HDFC0000001' } };
+    expect(sourceValue(r.vendor_submitted_data, 'legal_name')).toBe('TEST BROK');
+    expect(sourceValue(r.vendor_submitted_data, 'pan')).toBe('ABCDE1234F');
+    expect(sourceValue(r.vendor_submitted_data, 'account_number')).toBe('1234567890');
+    expect(kycValue(r, 'pan')).toEqual({ verified: true, value: 'ABCDE1234F' });
+    expect(kycValue(r, 'ifsc_code')).toEqual({ verified: true, value: 'HDFC0000001' });
   });
   test('masks bank data, including short values', () => {
     expect(displayValue('account_number', '0012345678')).toBe('••••5678');
