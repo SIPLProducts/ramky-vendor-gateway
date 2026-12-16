@@ -1,9 +1,10 @@
 # Roadmap
 
+- [x] Repair Existing Vendor Details proxy configuration, add an active-middleware fallback, and surface specific lookup errors; 34 tests passed, functions deployed and signed-in error display verified. Live autofill remains blocked by the middleware-to-SAP connection timeout tracked below.
 - [x] Add Existing Vendor Create Vendor on behalf, secure draft/document access and buyer-aware approval routing.
 - [x] Add code-first Existing Vendor Details lookup with Vendor Name and accessible Company autofill; keep reconciliation detail refresh separate.
 - [x] Verify request bodies, sample response mapping, company access, both dialogs and regressions; deploy the invitation and reconciliation functions and update self-hosted rollout.
-- [ ] Verify live invitation/on-behalf SAP lookup, private document upload and authenticated submission on Quality; requires a Quality SAP service destination and self-hosted server access.
+- [ ] Verify live invitation/on-behalf SAP lookup, private document upload and authenticated submission on Quality; the signed-in preview reached middleware but SAP connect timed out, so restore the middleware-to-SAP network path and provide self-hosted server access.
 
 - [x] Add isolated existing-vendor schema, private storage policies and inherited process permissions.
 - [x] Add New Vendor/Existing Vendor invitation tabs, SAP lookup and per-invitation approval routing.

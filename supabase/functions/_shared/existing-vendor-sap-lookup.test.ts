@@ -102,3 +102,56 @@ Deno.test("summary lookup uses Existing Vendor Details and sends the requested c
     globalThis.fetch = originalFetch;
   }
 });
+
+Deno.test("proxy lookup fills only missing middleware settings from an active SAP configuration", async () => {
+  const config = {
+    id: "existing-vendor-config",
+    base_url: "http://sap.test",
+    endpoint_path: "/vendor/taxf4/help?sap-client=300",
+    connection_mode: "proxy",
+    http_method: "POST",
+    timeout_ms: 1000,
+    middleware_url: null,
+    proxy_secret: null,
+  };
+  let configReads = 0;
+  const admin = {
+    from: (table: string) => {
+      const query: any = {
+        select: () => query,
+        eq: () => query,
+        neq: () => query,
+        not: () => query,
+        order: () => query,
+        limit: async () => ({ data: [{ id: "fallback", middleware_url: "https://middleware.test", proxy_secret: "test-fallback-secret" }], error: null }),
+        maybeSingle: async () => {
+          if (table === "sap_api_credentials") return { data: null, error: null };
+          configReads += 1;
+          return { data: config, error: null };
+        },
+      };
+      return query;
+    },
+  };
+  const originalFetch = globalThis.fetch;
+  let requestedUrl = "";
+  let middlewareKey = "";
+  let proxyBody: any = null;
+  globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
+    requestedUrl = String(input);
+    middlewareKey = String((init?.headers as Record<string, string>)["x-middleware-key"] || "");
+    proxyBody = JSON.parse(String(init?.body || "{}"));
+    return new Response(JSON.stringify({ ok: true, sapStatus: 200, sapResponse: [summaryRow] }), { status: 200 });
+  };
+  try {
+    const result = await lookupSapVendorSummary(admin, "4027159");
+    assertEquals(configReads, 1);
+    assertEquals(requestedUrl, "https://middleware.test/sap/proxy");
+    assertEquals(middlewareKey, "test-fallback-secret");
+    assertEquals(proxyBody.url, "http://sap.test/vendor/taxf4/help?sap-client=300");
+    assertEquals(proxyBody.body, { VEND_CODE: "4027159", LINK_GET: "X", DETAIL_GET: "" });
+    assertEquals(result.records[0].vendor_name, "TEST BROK");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

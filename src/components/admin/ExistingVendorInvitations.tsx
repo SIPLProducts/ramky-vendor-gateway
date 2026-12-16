@@ -4,6 +4,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { readInBatches } from '@/lib/batchedQuery';
+import { functionErrorMessage } from '@/lib/functionErrors';
 import { formatDate } from '@/lib/dateFormat';
 import { ApiLoader, InlineSpinner } from '@/components/common/ApiLoader';
 import { PaginatedRecords } from '@/components/ui/paginated-records';
@@ -83,9 +84,9 @@ export function ExistingVendorInvitations({ allowedTenants, activeTenantId, defa
       setLookupWarning(data.warning || '');
       if (!email && data.record?.email) setEmail(data.record.email);
     },
-    onError: (error: any) => {
+    onError: async (error: any) => {
       setMaster(null);
-      toast({ title: 'SAP Vendor Lookup Failed', description: error.message, variant: 'destructive' });
+      toast({ title: 'SAP Vendor Lookup Failed', description: await functionErrorMessage(error, undefined, 'SAP vendor lookup failed. Please try again.'), variant: 'destructive' });
     },
   });
 
@@ -107,7 +108,7 @@ export function ExistingVendorInvitations({ allowedTenants, activeTenantId, defa
       if (data.onBehalf) { navigate(`/revalidate-vendor?onBehalfOf=${encodeURIComponent(data.invitation.id)}`); return; }
       toast({ title: data.emailSent ? 'Revalidation Invitation Sent' : 'Invitation Created — Email Not Sent', description: data.emailError || `Invitation created for ${email}.`, variant: data.emailSent ? 'default' : 'destructive' });
     },
-    onError: (error: any) => toast({ title: 'Could Not Create Invitation', description: error.message, variant: 'destructive' }),
+    onError: async (error: any) => toast({ title: 'Could Not Create Invitation', description: await functionErrorMessage(error, undefined, 'Could not create the invitation.'), variant: 'destructive' }),
   });
 
   const action = useMutation({
@@ -121,7 +122,7 @@ export function ExistingVendorInvitations({ allowedTenants, activeTenantId, defa
       queryClient.invalidateQueries({ queryKey: ['existing-vendor-invitations'] });
       toast({ title: variables.action === 'cancel' ? 'Invitation Cancelled' : data.emailSent ? 'Invitation Resent' : 'Email Not Sent', description: data.error, variant: data.emailSent === false ? 'destructive' : 'default' });
     },
-    onError: (error: any) => toast({ title: 'Invitation Action Failed', description: error.message, variant: 'destructive' }),
+    onError: async (error: any) => toast({ title: 'Invitation Action Failed', description: await functionErrorMessage(error, undefined, 'The invitation action failed.'), variant: 'destructive' }),
   });
 
   const copyLink = async (token: string) => {

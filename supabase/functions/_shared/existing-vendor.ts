@@ -257,7 +257,25 @@ async function existingVendorConfig(admin: any): Promise<any> {
   const { data: config, error } = await admin.from("sap_api_configs")
     .select("*").eq("name", "Existing Vendor Details").eq("is_active", true).maybeSingle();
   if (error) throw new Error(`SAP configuration lookup failed: ${error.message}`);
-  return config;
+  if (!config || String(config.connection_mode || "direct").toLowerCase() !== "proxy") return config;
+
+  const missingUrl = !String(config.middleware_url || "").trim();
+  const missingSecret = !String(config.proxy_secret || "").trim();
+  if (!missingUrl && !missingSecret) return config;
+
+  const { data: fallbacks, error: fallbackError } = await admin.from("sap_api_configs")
+    .select("id,middleware_url,proxy_secret,updated_at")
+    .eq("is_active", true).eq("connection_mode", "proxy").neq("id", config.id)
+    .not("middleware_url", "is", null).not("proxy_secret", "is", null)
+    .order("updated_at", { ascending: false }).limit(5);
+  if (fallbackError) throw new Error(`SAP middleware fallback lookup failed: ${fallbackError.message}`);
+  const fallback = (fallbacks ?? []).find((item: any) => String(item.middleware_url || "").trim() && String(item.proxy_secret || "").trim());
+  if (!fallback) return config;
+  return {
+    ...config,
+    middleware_url: missingUrl ? fallback.middleware_url : config.middleware_url,
+    proxy_secret: missingSecret ? fallback.proxy_secret : config.proxy_secret,
+  };
 }
 
 async function requestExistingVendorRecords(admin: any, code: string, mode: ExistingVendorLookupMode, suppliedConfig?: any): Promise<Record<string, any>[]> {
