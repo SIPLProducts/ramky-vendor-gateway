@@ -43,7 +43,7 @@ Keep the existing pagination and add reference number, buyer company, invited-by
 
 - Extend the reconciliation function’s list response with only safe display fields: company name, invited-by profile, reference, GSTIN and registered location.
 - Resolve related tenants, invitations and profiles in batched lookups after the existing per-company permission checks.
-- Add a protected `comments` action to the same reconciliation function, using the same `existing_vendor_reconciliation` company access check as Review.
+- Add a protected `comments` action to the same reconciliation function, using the same `existing_vendor_reconciliation` company access check as Compare.
 - Keep all Process B records in the existing-vendor tables. Do not read from or write to `vendors`, `vendor_approval_progress` or other New Vendor records.
 
 ## Verification
