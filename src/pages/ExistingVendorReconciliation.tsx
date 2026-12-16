@@ -10,8 +10,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { FIELDS, LABELS, compareField, displayValue, sourceValue, kycValue, reconciliationReadiness, type Field, type Revalidation } from '@/lib/existingVendorReconciliation';
 import { ApiLoader } from '@/components/common/ApiLoader';
 import { formatDateTime } from '@/lib/dateFormat';
-import { MessageSquare } from 'lucide-react';
+import { Eye, MessageSquare } from 'lucide-react';
 import { ExistingVendorCommentsDialog } from '@/components/existing-vendor/ExistingVendorCommentsDialog';
+import { VendorReviewDialog } from '@/components/vendor/VendorReviewDialog';
 
 type Document = { id: string; document_type: string; file_path: string; is_current?: boolean };
 type Event = { id: string; action: string; created_at: string; from_status?: string; to_status?: string };
@@ -37,6 +38,7 @@ export default function ExistingVendorReconciliation() {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [commentsFor, setCommentsFor] = useState<string | null>(null);
+  const [viewFor, setViewFor] = useState<string | null>(null);
   const queue = useQuery({ queryKey: ['existing-vendor-reconciliation', 'list'], queryFn: async () => {
     const result = await request<{ items: Revalidation[] }>('list');
     if (!Array.isArray(result.items)) throw new Error('Invalid Queue Response');
@@ -44,6 +46,7 @@ export default function ExistingVendorReconciliation() {
   } });
   const filtered = (queue.data ?? []).filter(r => [r.vendor_name, r.sap_vendor_code, r.bp_number, r.status, r.reference_number, r.buyer_company, r.invited_by_name, r.invited_by_email, r.gstin, r.location].some(v => v?.toLowerCase().includes(search.trim().toLowerCase())));
   const commentsRecord = (queue.data ?? []).find(r => r.id === commentsFor) || null;
+  const viewRecord = (queue.data ?? []).find(r => r.id === viewFor) || null;
   return <main className="space-y-6 p-6 text-foreground">
     <header><h1 className="text-2xl font-semibold">Existing Vendor Reconciliation</h1><p className="text-muted-foreground">Compare Vendor Changes, Resolve Differences, And Record Manual SAP Sync.</p></header>
     <Card><CardHeader><CardTitle>Reconciliation Queue</CardTitle></CardHeader><CardContent className="space-y-4">
@@ -61,7 +64,7 @@ export default function ExistingVendorReconciliation() {
           <TableCell>{r.sap_vendor_code || '—'}</TableCell>
           <TableCell>{r.bp_number || '—'}</TableCell>
           <TableCell>{statusLabel(r.status)}</TableCell>
-          <TableCell><div className="flex items-center justify-end gap-1"><Button variant={selected === r.id ? 'default' : 'outline'} aria-pressed={selected === r.id} onClick={() => setSelected(r.id)}>Compare<span className="sr-only"> {r.vendor_name || r.sap_vendor_code}</span></Button><Button variant="ghost" size="icon" title="Comments" aria-label={`Comments ${r.vendor_name || r.sap_vendor_code}`} onClick={() => setCommentsFor(r.id)}><MessageSquare className="h-4 w-4" /></Button></div></TableCell>
+          <TableCell><div className="flex items-center justify-end gap-1"><Button variant="outline" size="sm" aria-label={`View Details ${r.vendor_name || r.sap_vendor_code}`} onClick={() => setViewFor(r.id)}><Eye className="mr-1 h-4 w-4" />View Details</Button><Button variant={selected === r.id ? 'default' : 'outline'} aria-pressed={selected === r.id} onClick={() => setSelected(r.id)}>Compare<span className="sr-only"> {r.vendor_name || r.sap_vendor_code}</span></Button><Button variant="ghost" size="icon" title="Comments" aria-label={`Comments ${r.vendor_name || r.sap_vendor_code}`} onClick={() => setCommentsFor(r.id)}><MessageSquare className="h-4 w-4" /></Button></div></TableCell>
         </TableRow>)}</TableBody></Table></div>}</PaginatedRecords>
       </>}
     </CardContent></Card>
@@ -72,6 +75,13 @@ export default function ExistingVendorReconciliation() {
       revalidationId={commentsFor}
       vendorName={commentsRecord?.vendor_name}
       referenceNumber={commentsRecord?.reference_number}
+    />
+    <VendorReviewDialog
+      existingVendor={viewRecord}
+      open={!!viewFor}
+      onOpenChange={(open) => { if (!open) setViewFor(null); }}
+      description="Review Existing Vendor details"
+      allowDocumentDownload
     />
   </main>;
 }

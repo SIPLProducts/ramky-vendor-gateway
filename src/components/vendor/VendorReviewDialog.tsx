@@ -18,8 +18,10 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 
 import { GstFilingStatusTable, normalizeFilingStatus, type FilingStatusRow } from '@/components/vendor/kyc/GstFilingStatusTable';
 import { useConfiguredKycApi } from '@/hooks/useConfiguredKycApi';
-import { VendorDocuments } from '@/components/vendor/VendorDocuments';
+import { VendorDocuments, type VendorDocument } from '@/components/vendor/VendorDocuments';
 import { ValidationResult } from '@/types/vendor';
+import { existingVendorGstValidation, existingVendorReviewModel, maskExistingBankValue, type ExistingVendorReviewSummary } from '@/lib/existingVendorReview';
+import { functionErrorMessage } from '@/lib/functionErrors';
 import { getSapName1 } from '@/lib/sapPayloadBuilder';
 import { toProperCase, formatVendorName } from '@/lib/textCase';
 import { formatPanStatus, formatAadhaarLinked, formatAadhaarLinkedForPan, PAN_STATUS_LABEL, AADHAAR_LINKED_LABEL } from '@/lib/panComprehensive';
@@ -131,7 +133,9 @@ const buildGstComplianceReport = (
 };
 
 interface VendorReviewDialogProps {
-  vendorId: string | null;
+  vendorId?: string | null;
+  /** Explicit Process B mode; all existing callers retain the New Vendor path. */
+  existingVendor?: ExistingVendorReviewSummary | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Optional extra footer button(s), e.g. "Prepare & Sync" on SAP Sync page. */
@@ -186,6 +190,7 @@ const getValidationsFromVendor = (v: any): ValidationResult[] => {
 
 export function VendorReviewDialog({
   vendorId,
+  existingVendor = null,
   open,
   onOpenChange,
   footerExtra,
@@ -194,8 +199,11 @@ export function VendorReviewDialog({
 }: VendorReviewDialogProps) {
   const [vendor, setVendor] = useState<any | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [gstValidation, setGstValidation] = useState<any | null>(null);
   const [complianceDocs, setComplianceDocs] = useState<any[]>([]);
+  const [existingDocuments, setExistingDocuments] = useState<VendorDocument[]>([]);
+  const existingMode = !!existingVendor?.id;
   const [liveFilingRows, setLiveFilingRows] = useState<FilingStatusRow[] | null>(null);
   const [filingFetching, setFilingFetching] = useState(false);
   const [filingFetched, setFilingFetched] = useState(false);
@@ -242,15 +250,57 @@ export function VendorReviewDialog({
 
   useEffect(() => {
     let cancelled = false;
-    if (!open || !vendorId) {
+    if (!open || (!vendorId && !existingVendor?.id)) {
       setVendor(null);
       setGstValidation(null);
       setComplianceDocs([]);
+      setExistingDocuments([]);
+      setLoadError(null);
       setLiveFilingRows(null);
       setFilingFetched(false);
       setFilingFetching(false);
       setRouting(null);
       return;
+    }
+    setLoadError(null);
+    if (existingVendor?.id) {
+      setLoading(true);
+      setVendor(null);
+      setGstValidation(null);
+      setExistingDocuments([]);
+      setLiveFilingRows(null);
+      setFilingFetched(true);
+      setRouting(null);
+      (async () => {
+        try {
+          const { data, error } = await supabase.functions.invoke('manage-existing-vendor-reconciliation', {
+            body: { action: 'detail', id: existingVendor.id },
+          });
+          if (error || !data?.revalidation || data.revalidation.id !== existingVendor.id || !Array.isArray(data.documents)) {
+            throw new Error(await functionErrorMessage(error, data, 'Unable to load Existing Vendor details.'));
+          }
+          if (cancelled) return;
+          setVendor(existingVendorReviewModel(data, existingVendor));
+          setExistingDocuments(data.documents);
+          setGstValidation(existingVendorGstValidation(data));
+          setRouting({
+            vendorCompany: existingVendor.buyer_company || null,
+            invitationCompany: existingVendor.buyer_company || null,
+            companyMismatch: false,
+            buyerName: existingVendor.invited_by_name || null,
+            buyerEmail: existingVendor.invited_by_email || null,
+            originalBuyerName: null,
+            originalBuyerEmail: null,
+            mappedScm: [],
+            invitedAt: null,
+          });
+        } catch (error) {
+          if (!cancelled) setLoadError(error instanceof Error ? error.message : 'Unable to load Existing Vendor details.');
+        } finally {
+          if (!cancelled) setLoading(false);
+        }
+      })();
+      return () => { cancelled = true; };
     }
     setLoading(true);
     (async () => {
@@ -382,11 +432,15 @@ export function VendorReviewDialog({
     return () => {
       cancelled = true;
     };
-  }, [vendorId, open]);
+  }, [vendorId, open, existingVendor]);
 
   // If nothing was persisted, fetch the filing status live from the configured
   // GST_FILING provider so the Compliance Report tab isn't blank.
   useEffect(() => {
+    if (existingMode) {
+      setFilingFetched(true);
+      return;
+    }
     if (!open || !vendor?.gstin) return;
     const persisted = normalizeFilingStatus(gstValidation?.details?.filing_status);
     if (persisted.length > 0 || gstValidation?.details?.filing_status_empty) {
@@ -443,7 +497,7 @@ export function VendorReviewDialog({
       }
     })();
     return () => { cancelled = true; };
-  }, [open, vendor?.id, vendor?.gstin, gstValidation, filingFetched, filingFetching, callProvider]);
+  }, [open, vendor?.id, vendor?.gstin, gstValidation, filingFetched, filingFetching, callProvider, existingMode]);
 
   
   const gstReport = vendor ? buildGstComplianceReport(vendor, gstValidation, liveFilingRows) : null;
@@ -521,6 +575,11 @@ export function VendorReviewDialog({
                   {/* Organization */}
                   <SectionCard icon={Building2} title="Vendor Details">
                     <div className="grid grid-cols-3 gap-4 text-sm">
+                      {existingMode && <>
+                        <div className="space-y-1"><p className="text-muted-foreground">Existing Vendor Code</p><p className="font-mono font-medium">{vendor.existing_vendor_code || '-'}</p></div>
+                        <div className="space-y-1"><p className="text-muted-foreground">Existing Vendor Name</p><p className="font-medium">{toProperCase(vendor.existing_vendor_name) || '-'}</p></div>
+                        <div className="space-y-1"><p className="text-muted-foreground">Reference Number</p><p className="font-mono font-medium">{vendor.reference_number || '-'}</p></div>
+                      </>}
                       <div className="space-y-1"><p className="text-muted-foreground">Legal Name</p><p className="font-medium">{toProperCase(vendor.legal_name) || '-'}</p></div>
                       <div className="space-y-1"><p className="text-muted-foreground">Trade Name</p><p className="font-medium">{toProperCase(vendor.trade_name) || '-'}</p></div>
                       <div className="space-y-1"><p className="text-muted-foreground">Industry Type</p><p className="font-medium">{vendor.industry_type || '-'}</p></div>
@@ -580,8 +639,8 @@ export function VendorReviewDialog({
                       <div className="space-y-1"><p className="text-muted-foreground">Bank Name</p><p className="font-medium">{vendor.bank_name || '-'}</p></div>
                       <div className="space-y-1"><p className="text-muted-foreground">Branch</p><p className="font-medium">{vendor.bank_branch_name || vendor.branch_name || '-'}</p></div>
                       <div className="space-y-1"><p className="text-muted-foreground">Account Type</p><p className="font-medium capitalize">{vendor.account_type || '-'}</p></div>
-                      <div className="space-y-1"><p className="text-muted-foreground">Account Number</p><p className="font-mono font-medium">{vendor.account_number || '-'}</p></div>
-                      <div className="space-y-1"><p className="text-muted-foreground">IFSC Code</p><p className="font-mono font-medium">{vendor.ifsc_code || '-'}</p></div>
+                      <div className="space-y-1"><p className="text-muted-foreground">Account Number</p><p className="font-mono font-medium">{existingMode ? maskExistingBankValue(vendor.account_number) : (vendor.account_number || '-')}</p></div>
+                      <div className="space-y-1"><p className="text-muted-foreground">IFSC Code</p><p className="font-mono font-medium">{existingMode ? maskExistingBankValue(vendor.ifsc_code) : (vendor.ifsc_code || '-')}</p></div>
                       <div className="space-y-1"><p className="text-muted-foreground">MICR Code</p><p className="font-mono font-medium">{vendor.micr_code || '-'}</p></div>
                     </div>
                   </SectionCard>
@@ -739,7 +798,11 @@ export function VendorReviewDialog({
             </TabsContent>
 
             <TabsContent value="documents" className="mt-4 flex-1 overflow-auto">
-              <VendorDocuments vendorId={vendor.id} hideDownload={!allowDocumentDownload} />
+              <VendorDocuments
+                vendorId={existingMode ? null : vendor.id}
+                existingDocuments={existingMode ? existingDocuments : undefined}
+                hideDownload={!allowDocumentDownload}
+              />
             </TabsContent>
 
 
@@ -801,7 +864,9 @@ export function VendorReviewDialog({
             </TabsContent>
           </Tabs>
         ) : (
-          <div className="text-sm text-muted-foreground py-8 text-center">Vendor not found.</div>
+          <div className="py-8 text-center" role={loadError ? 'alert' : undefined}>
+            <p className={`text-sm ${loadError ? 'text-destructive' : 'text-muted-foreground'}`}>{loadError || 'Vendor not found.'}</p>
+          </div>
         )}
 
         <DialogFooter className="gap-2 mt-2 pt-2 border-t">

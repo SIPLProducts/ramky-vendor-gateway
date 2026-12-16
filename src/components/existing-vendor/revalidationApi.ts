@@ -128,7 +128,7 @@ export async function persistDocument(token: string, revalidationId: string, typ
   }
 }
 
-export async function downloadDocument(document: ExistingDocument) {
+export async function downloadDocument(document: Pick<ExistingDocument, 'file_path' | 'file_name'>) {
   const { data, error } = await supabase.storage.from('existing-vendor-documents').createSignedUrl(document.file_path, 60, { download: document.file_name });
   if (error || !data?.signedUrl) throw new Error('Unable to download this document. Please try again.');
   const link = window.document.createElement('a');

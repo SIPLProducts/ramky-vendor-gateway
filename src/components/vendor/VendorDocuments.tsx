@@ -13,8 +13,10 @@ import {
   FileImage, 
   File,
   ExternalLink,
-  FolderOpen
+  FolderOpen,
+  Loader2,
 } from 'lucide-react';
+import { downloadDocument as downloadExistingDocument } from '@/components/existing-vendor/revalidationApi';
 import {
   Dialog,
   DialogContent,
@@ -24,20 +26,24 @@ import {
 import { PdfPreview } from '@/components/vendor/PdfPreview';
 import { ImagePreview } from '@/components/vendor/ImagePreview';
 
-interface VendorDocument {
+export interface VendorDocument {
   id: string;
-  vendor_id: string;
+  vendor_id?: string;
+  revalidation_id?: string;
   document_type: string;
   file_name: string;
   file_path: string;
   file_size: number | null;
   mime_type: string | null;
   uploaded_at: string;
+  is_current?: boolean;
 }
 
 interface VendorDocumentsProps {
-  vendorId: string;
+  vendorId?: string | null;
   hideDownload?: boolean;
+  /** Explicit Process B adapter; undefined retains the original New Vendor query. */
+  existingDocuments?: VendorDocument[];
 }
 
 const documentTypeLabels: Record<string, string> = {
@@ -52,6 +58,13 @@ const documentTypeLabels: Record<string, string> = {
   dealership_certificate: 'Dealership Certificate',
   financial_docs: 'Financial Documents',
   incorporation_certificate: 'Incorporation Certificate',
+  registration_copy: 'Registration Copy',
+  swift_iban_details: 'SWIFT/IBAN Details',
+  pan: 'PAN Document',
+  gst: 'GST Document',
+  msme: 'MSME/Udyam Document',
+  msme_self_declaration: 'MSME/Udyam Self-Declaration',
+  bank: 'Bank Document',
   other: 'Other Document',
 };
 
@@ -68,20 +81,39 @@ function getFileIcon(mimeType: string | null) {
   return <FileText className="h-5 w-5" />;
 }
 
-export function VendorDocuments({ vendorId, hideDownload = false }: VendorDocumentsProps) {
+export function VendorDocuments({ vendorId, hideDownload = false, existingDocuments }: VendorDocumentsProps) {
   const { toast } = useToast();
   const [documents, setDocuments] = useState<VendorDocument[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewBlob, setPreviewBlob] = useState<Blob | null>(null);
   const [previewDoc, setPreviewDoc] = useState<VendorDocument | null>(null);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const existingMode = existingDocuments !== undefined;
+  const bucket = existingMode ? 'existing-vendor-documents' : 'vendor-documents';
 
 
   useEffect(() => {
-    fetchDocuments();
-  }, [vendorId]);
+    void fetchDocuments();
+  }, [vendorId, existingDocuments]);
+
+  useEffect(() => () => {
+    if (previewUrl?.startsWith('blob:')) {
+      try { URL.revokeObjectURL(previewUrl); } catch { /* already revoked */ }
+    }
+  }, [previewUrl]);
 
   const fetchDocuments = async () => {
+    if (existingMode) {
+      setDocuments(existingDocuments ?? []);
+      setIsLoading(false);
+      return;
+    }
+    if (!vendorId) {
+      setDocuments([]);
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     try {
       const { data, error } = await supabase
@@ -102,8 +134,8 @@ export function VendorDocuments({ vendorId, hideDownload = false }: VendorDocume
   const getSignedUrl = async (filePath: string): Promise<string | null> => {
     try {
       const { data, error } = await supabase.storage
-        .from('vendor-documents')
-        .createSignedUrl(filePath, 3600);
+        .from(bucket)
+        .createSignedUrl(filePath, existingMode ? 60 : 3600);
       if (error) throw error;
       return data?.signedUrl ?? null;
     } catch (error) {
@@ -115,7 +147,7 @@ export function VendorDocuments({ vendorId, hideDownload = false }: VendorDocume
   const downloadBlob = async (filePath: string): Promise<Blob | null> => {
     try {
       const { data, error } = await supabase.storage
-        .from('vendor-documents')
+        .from(bucket)
         .download(filePath);
       if (error) throw error;
       return data ?? null;
@@ -126,27 +158,33 @@ export function VendorDocuments({ vendorId, hideDownload = false }: VendorDocume
   };
 
   const handlePreview = async (doc: VendorDocument) => {
-    // Prefer a same-origin blob: URL so Microsoft Edge / SmartScreen doesn't
-    // block the embedded PDF iframe from a foreign Storage origin.
-    const blob = await downloadBlob(doc.file_path);
-    if (blob) {
-      setPreviewBlob(blob);
-      setPreviewUrl(URL.createObjectURL(blob));
-      setPreviewDoc(doc);
-      return;
+    if (busyAction) return;
+    setBusyAction(`preview:${doc.id}`);
+    try {
+      // Prefer a same-origin blob: URL so Microsoft Edge / SmartScreen doesn't
+      // block the embedded PDF iframe from a foreign Storage origin.
+      const blob = await downloadBlob(doc.file_path);
+      if (blob) {
+        setPreviewBlob(blob);
+        setPreviewUrl(URL.createObjectURL(blob));
+        setPreviewDoc(doc);
+        return;
+      }
+      const url = await getSignedUrl(doc.file_path);
+      if (url) {
+        setPreviewBlob(null);
+        setPreviewUrl(url);
+        setPreviewDoc(doc);
+        return;
+      }
+      toast({
+        title: 'Preview unavailable',
+        description: `Storage object not found: ${doc.file_path}`,
+        variant: 'destructive',
+      });
+    } finally {
+      setBusyAction(null);
     }
-    const url = await getSignedUrl(doc.file_path);
-    if (url) {
-      setPreviewBlob(null);
-      setPreviewUrl(url);
-      setPreviewDoc(doc);
-      return;
-    }
-    toast({
-      title: 'Preview unavailable',
-      description: `Storage object not found: ${doc.file_path}`,
-      variant: 'destructive',
-    });
   };
 
 
@@ -162,23 +200,39 @@ export function VendorDocuments({ vendorId, hideDownload = false }: VendorDocume
   };
 
   const handleDownload = async (doc: VendorDocument) => {
-    const url = await getSignedUrl(doc.file_path);
-    if (url) {
-      triggerBrowserDownload(url, doc.file_name);
-      return;
+    if (busyAction) return;
+    setBusyAction(`download:${doc.id}`);
+    try {
+      if (existingMode) {
+        await downloadExistingDocument(doc);
+        return;
+      }
+      const url = await getSignedUrl(doc.file_path);
+      if (url) {
+        triggerBrowserDownload(url, doc.file_name);
+        return;
+      }
+      const blob = await downloadBlob(doc.file_path);
+      if (blob) {
+        const objectUrl = URL.createObjectURL(blob);
+        triggerBrowserDownload(objectUrl, doc.file_name);
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+        return;
+      }
+      toast({
+        title: 'Download failed',
+        description: `Storage object not found: ${doc.file_path}`,
+        variant: 'destructive',
+      });
+    } catch (error) {
+      toast({
+        title: 'Download failed',
+        description: error instanceof Error ? error.message : 'Unable to download this document. Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setBusyAction(null);
     }
-    const blob = await downloadBlob(doc.file_path);
-    if (blob) {
-      const objectUrl = URL.createObjectURL(blob);
-      triggerBrowserDownload(objectUrl, doc.file_name);
-      setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
-      return;
-    }
-    toast({
-      title: 'Download failed',
-      description: `Storage object not found: ${doc.file_path}`,
-      variant: 'destructive',
-    });
   };
 
   if (isLoading) {
@@ -252,6 +306,7 @@ export function VendorDocuments({ vendorId, hideDownload = false }: VendorDocume
                       <Badge variant="secondary" className="text-xs">
                         {documentTypeLabels[doc.document_type] || doc.document_type}
                       </Badge>
+                      {doc.is_current === false && <Badge variant="outline" className="text-xs">Previous</Badge>}
                       <span>{formatFileSize(doc.file_size)}</span>
                       <span>•</span>
                       <span>{formatDate(doc.uploaded_at)}</span>
@@ -262,21 +317,23 @@ export function VendorDocuments({ vendorId, hideDownload = false }: VendorDocume
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => handlePreview(doc)}
-                     aria-label={`View ${doc.file_name}`}
-                     title="View"
+                    disabled={busyAction !== null}
+                    onClick={() => void handlePreview(doc)}
+                    aria-label={`View ${doc.file_name}`}
+                    title="View"
                   >
-                    <Eye className="h-4 w-4" />
+                    {busyAction === `preview:${doc.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Eye className="h-4 w-4" />}
                   </Button>
                   {!hideDownload && (
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => handleDownload(doc)}
-                       aria-label={`Download ${doc.file_name}`}
-                       title="Download"
+                      disabled={busyAction !== null}
+                      onClick={() => void handleDownload(doc)}
+                      aria-label={`Download ${doc.file_name}`}
+                      title="Download"
                     >
-                      <Download className="h-4 w-4" />
+                      {busyAction === `download:${doc.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                     </Button>
                   )}
                 </div>
@@ -289,9 +346,6 @@ export function VendorDocuments({ vendorId, hideDownload = false }: VendorDocume
       {/* Document Preview Dialog */}
       <Dialog open={!!previewUrl} onOpenChange={(open) => {
         if (open) return;
-        if (previewUrl && previewUrl.startsWith('blob:')) {
-          try { URL.revokeObjectURL(previewUrl); } catch { /* noop */ }
-        }
         setPreviewUrl(null);
         setPreviewBlob(null);
         setPreviewDoc(null);
