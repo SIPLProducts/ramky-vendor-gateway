@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Add Existing Vendor Reconciliation buyer/reference/GSTIN/location columns, Compare action and protected comments history; verify reference generation and New Vendor isolation, then deploy and document self-hosted rollout.
+
 - [x] Reuse the full Vendor Registration Form for Existing Vendor Invitation and Create Vendor, with auto-populated existing_vendor_code/existing_vendor_name, separate revalidation storage and unchanged New Vendor behavior. Applied schema, deployed four connected functions, passed 45 focused tests, verified a real isolated on-behalf save/reload/submit to reconciliation_pending with four private documents and stored identity values, then removed all test records/files; controlled invitation and New Vendor browser checks passed with no page errors.
 
 - [x] Repair Existing Vendor Details proxy configuration, add an active-middleware fallback, and surface specific lookup errors; 34 tests passed, functions deployed and signed-in error display verified. Live autofill remains blocked by the middleware-to-SAP connection timeout tracked below.

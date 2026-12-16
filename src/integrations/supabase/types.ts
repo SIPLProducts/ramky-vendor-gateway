@@ -734,11 +734,13 @@ export type Database = {
           kyc_api_results: NonNullable<Json>
           reconciled_at: string | null
           reconciliation_decisions: NonNullable<Json>
+          reference_number: string | null
           reviewed_by: string | null
           sap_master_snapshot: NonNullable<Json>
           sap_vendor_code: string
           status: string
           submit_comments: string | null
+          submit_ref_locked_at: string | null
           submitted_at: string | null
           synced_to_sap_at: string | null
           tenant_id: string
@@ -769,11 +771,13 @@ export type Database = {
           kyc_api_results?: NonNullable<Json>
           reconciled_at?: string | null
           reconciliation_decisions?: NonNullable<Json>
+          reference_number?: string | null
           reviewed_by?: string | null
           sap_master_snapshot?: NonNullable<Json>
           sap_vendor_code: string
           status?: string
           submit_comments?: string | null
+          submit_ref_locked_at?: string | null
           submitted_at?: string | null
           synced_to_sap_at?: string | null
           tenant_id: string
@@ -803,11 +807,13 @@ export type Database = {
           kyc_api_results?: NonNullable<Json>
           reconciled_at?: string | null
           reconciliation_decisions?: NonNullable<Json>
+          reference_number?: string | null
           reviewed_by?: string | null
           sap_master_snapshot?: NonNullable<Json>
           sap_vendor_code?: string
           status?: string
           submit_comments?: string | null
+          submit_ref_locked_at?: string | null
           submitted_at?: string | null
           synced_to_sap_at?: string | null
           tenant_id?: string

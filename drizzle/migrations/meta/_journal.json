@@ -64,6 +64,13 @@
       "when": 1797413091176,
       "tag": "0008_add_existing_vendor_registration_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797416065851,
+      "tag": "0009_add_existing_vendor_submission_references",
+      "breakpoints": true
     }
   ]
 }
