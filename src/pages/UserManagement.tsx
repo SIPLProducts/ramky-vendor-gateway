@@ -44,6 +44,7 @@ interface UserRow {
   role: AppRole | null;
   tenants: { id: string; name: string }[];
   customRoles: { id: string; name: string }[];
+  processAccess: { newVendor: boolean; existingVendor: boolean };
 }
 
 interface LoginAttemptRow {
@@ -72,6 +73,7 @@ export default function UserManagement() {
   const [customRoleRows, setCustomRoleRows] = useState<CustomRoleRow[]>([]);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('all');
+  const [processFilter, setProcessFilter] = useState<'all' | 'new' | 'existing'>('all');
   const [scopeTenantId, setScopeTenantId] = useState<string>(ALL_TENANTS);
   
   const [createOpen, setCreateOpen] = useState(false);
@@ -97,7 +99,7 @@ export default function UserManagement() {
 
 
   const fetchAll = async <T,>(
-    table: 'user_tenants' | 'user_custom_roles',
+    table: 'user_tenants' | 'user_custom_roles' | 'role_screen_permissions' | 'custom_role_screen_permissions',
     columns: string,
   ): Promise<T[]> => {
     const pageSize = 1000;
@@ -121,13 +123,15 @@ export default function UserManagement() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [profilesRes, rolesRes, userTenantsData, tenantsRes, customRolesRes, userCustomData] = await Promise.all([
+      const [profilesRes, rolesRes, userTenantsData, tenantsRes, customRolesRes, userCustomData, rolePermissionData, customPermissionData] = await Promise.all([
         supabase.from('profiles').select('id, email, full_name, created_at, status, last_login_attempt_at').order('created_at', { ascending: false }),
         supabase.from('user_roles').select('user_id, role'),
         fetchAll<{ user_id: string; tenant_id: string }>('user_tenants', 'user_id, tenant_id'),
         supabase.from('tenants').select('id, name, code').eq('is_active', true).order('name'),
         supabase.from('custom_roles').select('*').order('created_at', { ascending: false }),
         fetchAll<{ user_id: string; custom_role_id: string }>('user_custom_roles', 'user_id, custom_role_id'),
+        fetchAll<{ role: AppRole; screen_key: string; can_access: boolean }>('role_screen_permissions', 'role, screen_key, can_access'),
+        fetchAll<{ custom_role_id: string; screen_key: string; can_access: boolean }>('custom_role_screen_permissions', 'custom_role_id, screen_key, can_access'),
       ]);
 
       if (profilesRes.error) throw profilesRes.error;
@@ -155,6 +159,20 @@ export default function UserManagement() {
       });
 
 
+      const hasProcessAccess = (role: AppRole | null, customRoleIds: string[], key: 'vendor_invitations_new' | 'vendor_invitations_existing') => {
+        const legacyKey = 'vendor_invitations';
+        const customRows = customPermissionData.filter((row) => customRoleIds.includes(row.custom_role_id));
+        const explicitCustom = customRows.filter((row) => row.screen_key === key);
+        if (explicitCustom.length) return explicitCustom.some((row) => row.can_access);
+        const legacyCustom = customRows.filter((row) => row.screen_key === legacyKey);
+        if (legacyCustom.length) return legacyCustom.some((row) => row.can_access);
+        if (!role || (role === 'approver' && customRoleIds.length)) return false;
+        const roleRows = rolePermissionData.filter((row) => row.role === role);
+        const explicitRole = roleRows.filter((row) => row.screen_key === key);
+        if (explicitRole.length) return explicitRole.some((row) => row.can_access);
+        return roleRows.some((row) => row.screen_key === legacyKey && row.can_access);
+      };
+
       setTenants(tenantsRes.data ?? []);
       setCustomRoles((customRolesRes.data ?? []) as any);
       setCustomRoleRows((customRolesRes.data ?? []).map((r: any) => ({ ...r, user_count: countsByRole.get(r.id) ?? 0 })));
@@ -174,6 +192,10 @@ export default function UserManagement() {
             .map((cid) => customRoleMap.get(cid))
             .filter((c): c is CustomRoleOpt => !!c)
             .map((c) => ({ id: c.id, name: c.name })),
+          processAccess: {
+            newVendor: hasProcessAccess(roleMap.get(p.id) ?? null, cuByUser.get(p.id) ?? [], 'vendor_invitations_new'),
+            existingVendor: hasProcessAccess(roleMap.get(p.id) ?? null, cuByUser.get(p.id) ?? [], 'vendor_invitations_existing'),
+          },
         }))
       );
     } catch (err: any) {
@@ -389,10 +411,12 @@ export default function UserManagement() {
           return false;
         }
       }
+      if (processFilter === 'new' && !u.processAccess.newVendor) return false;
+      if (processFilter === 'existing' && !u.processAccess.existingVendor) return false;
       if (!q) return true;
       return (u.email?.toLowerCase().includes(q) || u.full_name?.toLowerCase().includes(q));
     });
-  }, [nonVendorUsers, search, roleFilter]);
+  }, [nonVendorUsers, search, roleFilter, processFilter]);
 
 
 
@@ -593,17 +617,22 @@ export default function UserManagement() {
                     </Select>
                   );
                 })()}
+                <Select value={processFilter} onValueChange={(value) => setProcessFilter(value as 'all' | 'new' | 'existing')}>
+                  <SelectTrigger className="w-full sm:w-56"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="all">All Vendor Processes</SelectItem><SelectItem value="new">New Vendor Access</SelectItem><SelectItem value="existing">Existing Vendor Access</SelectItem></SelectContent>
+                </Select>
 
               </div>
 
               <div className="border rounded-md">
-                <PaginatedRecords items={filtered} resetKey={JSON.stringify([search, roleFilter, scopeTenantId])}>{pageItems => (<><Table>
+                <PaginatedRecords items={filtered} resetKey={JSON.stringify([search, roleFilter, processFilter, scopeTenantId])}>{pageItems => (<><Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Name</TableHead>
                       <TableHead>Email</TableHead>
                       <TableHead>Role</TableHead>
                       <TableHead>Custom Roles</TableHead>
+                      <TableHead>Process Access</TableHead>
                       <TableHead>Tenants</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Last Login Attempt</TableHead>
@@ -613,7 +642,7 @@ export default function UserManagement() {
                   </TableHeader>
                   <TableBody>
                     {loading ? (
-                      <TableRow><TableCell colSpan={9}><ApiLoader label="Loading Users…" /></TableCell></TableRow>
+                      <TableRow><TableCell colSpan={10}><ApiLoader label="Loading Users…" /></TableCell></TableRow>
                     ) : filtered.length === 0 ? (
                       <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground py-8">
                         No users found
@@ -643,6 +672,7 @@ export default function UserManagement() {
                                   ))}
                             </div>
                           </TableCell>
+                          <TableCell><div className="flex flex-wrap gap-1">{u.processAccess.newVendor && <Badge variant="outline">New Vendor</Badge>}{u.processAccess.existingVendor && <Badge variant="outline">Existing Vendor</Badge>}{!u.processAccess.newVendor && !u.processAccess.existingVendor && <span className="text-xs text-muted-foreground">—</span>}</div></TableCell>
                           <TableCell>
                             <div className="flex flex-wrap gap-1">
                               {u.tenants.length === 0 ? (
@@ -902,6 +932,7 @@ export default function UserManagement() {
 
         {/* APPROVAL MATRIX TAB */}
         <TabsContent value="approval-matrix">
+          <div className="rounded-md border bg-primary/5 p-3 text-sm text-muted-foreground">This buyer and company approval matrix applies to both New Vendor Onboarding and Existing Vendor Revalidation when Standard Approval is selected.</div>
           <ApprovalMatrixConfig tenantId={scopeTenantId === ALL_TENANTS ? null : scopeTenantId} />
         </TabsContent>
 

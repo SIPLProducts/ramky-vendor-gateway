@@ -14,6 +14,9 @@ import ResetPassword from "./pages/ResetPassword";
 import Landing from "./pages/Landing";
 
 import VendorRegistration from "./pages/VendorRegistration";
+import ExistingVendorRevalidation from "./pages/ExistingVendorRevalidation";
+import ExistingVendorReconciliation from "./pages/ExistingVendorReconciliation";
+import ExistingVendorApprovals from "./pages/ExistingVendorApprovals";
 
 
 import VendorLogin from "./pages/VendorLogin";
@@ -73,8 +76,9 @@ const App = () => (
             <Route path="/vendor/invite" element={<VendorInviteAccept />} />
             <Route path="/vendor/invite/accept" element={<VendorInviteAccept />} />
             <Route path="/vendor/invite/callback" element={<VendorInviteCallback />} />
-            <Route path="/vendor/registration" element={<VendorRegistration />} />
-            <Route path="/install" element={<Install />} />
+          <Route path="/vendor/registration" element={<VendorRegistration />} />
+          <Route path="/revalidate-vendor" element={<ExistingVendorRevalidation />} />
+          <Route path="/install" element={<Install />} />
             
 
             {/* Protected Routes */}
@@ -86,6 +90,8 @@ const App = () => (
                 <Route path="/finance/review" element={<FinanceReview />} />
                 <Route path="/purchase/approval" element={<PurchaseApproval />} />
                 <Route path="/sap/sync" element={<SAPSync />} />
+                <Route path="/sap/existing-vendor-reconciliation" element={<ExistingVendorReconciliation />} />
+                <Route path="/approvals/existing-vendor" element={<ExistingVendorApprovals />} />
                 <Route path="/sap/api-settings" element={<SapApiSettings />} />
                 <Route path="/sap/api-settings/:configId" element={<SapApiConfigEdit />} />
                 <Route path="/admin/kyc-api-settings" element={<KycApiSettings />} />

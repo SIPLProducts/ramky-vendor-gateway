@@ -1,0 +1,34 @@
+export const RECONCILIATION_FIELDS = ["legal_name", "trade_name", "pan", "gstin", "msme_number", "account_number", "ifsc_code"] as const;
+export type ReconciliationField = typeof RECONCILIATION_FIELDS[number];
+
+const PATHS: Record<ReconciliationField, string[][]> = {
+  legal_name: [["legal_name"], ["legalName"], ["gst", "legalName"], ["pan", "holderName"]],
+  trade_name: [["trade_name"], ["tradeName"], ["gst", "tradeName"]],
+  pan: [["pan"], ["pan", "number"], ["pan", "pan"]],
+  gstin: [["gstin"], ["gst", "gstin"]],
+  msme_number: [["msme_number"], ["udyamNumber"], ["msme", "udyamNumber"]],
+  account_number: [["account_number"], ["accountNumber"], ["bank", "accountNumber"]],
+  ifsc_code: [["ifsc_code"], ["ifsc"], ["bank", "ifsc"]],
+};
+
+export function normalizedValue(source: any, field: ReconciliationField): string {
+  if (typeof source?.[field] === "string" || typeof source?.[field] === "number") return String(source[field]).trim().toUpperCase();
+  for (const path of PATHS[field]) {
+    let value = source;
+    for (const key of path) value = value?.[key];
+    if (value !== undefined && value !== null && typeof value !== "object" && String(value).trim()) return String(value).trim().toUpperCase();
+  }
+  return "";
+}
+
+export function unresolvedReconciliationFields(revalidation: any): ReconciliationField[] {
+  const sap = revalidation.current_sap_snapshot || revalidation.sap_master_snapshot || {};
+  const submitted = revalidation.vendor_submitted_data || {};
+  const decisions = revalidation.reconciliation_decisions || {};
+  return RECONCILIATION_FIELDS.filter((field) => {
+    const differs = normalizedValue(sap, field) !== normalizedValue(submitted, field);
+    if (!differs) return false;
+    const decision = decisions[field];
+    return !decision || decision.status !== "confirmed" || !["accept_vendor", "retain_sap"].includes(decision.decision);
+  });
+}

@@ -68,6 +68,11 @@ import {
 import { z } from 'zod';
 import Swal from 'sweetalert2';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { ExistingVendorInvitations } from '@/components/admin/ExistingVendorInvitations';
+import { useScreenPermissions } from '@/hooks/useScreenPermissions';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 
 
 
@@ -76,6 +81,8 @@ const emailSchema = z.string().email('Please enter a valid email address');
 export default function AdminInvitations() {
   const navigate = useNavigate();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isExistingDialogOpen, setIsExistingDialogOpen] = useState(false);
+  const [processTab, setProcessTab] = useState<'new' | 'existing'>('new');
   const [isCreateVendorOpen, setIsCreateVendorOpen] = useState(false);
   const [cvEmail, setCvEmail] = useState('');
   const [cvVendorName, setCvVendorName] = useState('');
@@ -97,12 +104,21 @@ export default function AdminInvitations() {
   const queryClient = useQueryClient();
   const { data: allTenants } = useTenants();
   const { user, userRole } = useAuth();
+  const { can: canScreen, loading: processPermissionsLoading } = useScreenPermissions();
+  const canNewVendor = canScreen('vendor_invitations_new');
+  const canExistingVendor = canScreen('vendor_invitations_existing');
   const {
     myTenants, activeTenantId, setActiveTenantId,
     isSuperAdmin: isSuperAdminCtx, isCrossTenantReviewer,
     isStageApprover, isScmManager, isBuyerRole,
   } = useTenantContext();
   const isSuperAdmin = userRole === 'sharvi_admin' || userRole === 'admin' || isSuperAdminCtx;
+
+  useEffect(() => {
+    if (processPermissionsLoading) return;
+    if (processTab === 'new' && !canNewVendor && canExistingVendor) setProcessTab('existing');
+    if (processTab === 'existing' && !canExistingVendor && canNewVendor) setProcessTab('new');
+  }, [processPermissionsLoading, canNewVendor, canExistingVendor, processTab]);
 
   // Tenants the user is allowed to invite for:
   // - Super admins: all active tenants
@@ -155,6 +171,7 @@ export default function AdminInvitations() {
         let q = supabase
           .from('vendor_invitations')
           .select('*, tenants(id, name)')
+          .eq('onboarding_type', 'new_vendor')
           .order('created_at', { ascending: false });
         if (activeTenantId) q = q.eq('tenant_id', activeTenantId);
         const { data, error } = await q;
@@ -702,12 +719,18 @@ export default function AdminInvitations() {
         <div>
           <h1 className="text-2xl font-bold text-foreground">Vendor Invitations</h1>
           <p className="text-muted-foreground">
-            Send registration links to vendors with custom expiry periods
+            Manage new-vendor onboarding and existing-vendor KYC revalidation
           </p>
+          <Tabs value={processTab} onValueChange={(value) => setProcessTab(value as 'new' | 'existing')} className="mt-4">
+            <TabsList>
+              {canNewVendor && <TabsTrigger value="new">New Vendor Onboarding</TabsTrigger>}
+              {canExistingVendor && <TabsTrigger value="existing">Existing Vendor Revalidation</TabsTrigger>}
+            </TabsList>
+          </Tabs>
         </div>
 
         <div className="flex items-center gap-2">
-          <Button
+          {processTab === 'new' && canNewVendor && <Button
             variant="outline"
             className="gap-2"
             onClick={handleCreateVendorClick}
@@ -715,8 +738,11 @@ export default function AdminInvitations() {
           >
             <UserPlus className="h-4 w-4" />
             Create Vendor
-          </Button>
+          </Button>}
 
+          {processTab === 'existing' ? (
+            canExistingVendor && <Button className="gap-2" onClick={() => setIsExistingDialogOpen(true)}><Plus className="h-4 w-4" />New Invitation</Button>
+          ) : !canNewVendor ? null : (
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
               <Button className="gap-2">
@@ -733,6 +759,19 @@ export default function AdminInvitations() {
             </DialogHeader>
 
             <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label>Vendor Type</Label>
+                <RadioGroup value="new_vendor" onValueChange={(value) => {
+                  if (value === 'existing_vendor') {
+                    setIsDialogOpen(false);
+                    setProcessTab('existing');
+                    setIsExistingDialogOpen(true);
+                  }
+                }} className="grid sm:grid-cols-2 gap-3">
+                  <Label className="flex items-center gap-2 border rounded-lg p-3 cursor-pointer border-primary bg-primary/5"><RadioGroupItem value="new_vendor" />New Vendor Onboarding</Label>
+                  <Label className="flex items-center gap-2 border rounded-lg p-3 cursor-pointer"><RadioGroupItem value="existing_vendor" />Existing Vendor (KYC Revalidation)</Label>
+                </RadioGroup>
+              </div>
               <div className="space-y-2">
                 <Label htmlFor="vendor-name">Vendor Name</Label>
                 <Input
@@ -837,7 +876,7 @@ export default function AdminInvitations() {
               </Button>
             </DialogFooter>
           </DialogContent>
-        </Dialog>
+        </Dialog>)}
 
         {/* Create Vendor on behalf dialog */}
         <Dialog open={isCreateVendorOpen} onOpenChange={setIsCreateVendorOpen}>
@@ -923,6 +962,9 @@ export default function AdminInvitations() {
       </div>
 
 
+      {!processPermissionsLoading && !canNewVendor && !canExistingVendor ? (
+        <Alert><AlertDescription>You do not have access to either vendor invitation process.</AlertDescription></Alert>
+      ) : processTab === 'new' && canNewVendor ? (
       <Card>
         <CardHeader>
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -1159,6 +1201,20 @@ export default function AdminInvitations() {
           )}
         </CardContent>
       </Card>
+      ) : canExistingVendor ? (
+        <ExistingVendorInvitations
+          allowedTenants={allowedTenants}
+          activeTenantId={activeTenantId}
+          defaultTenantId={effectiveTenantId || ''}
+          dialogOpen={isExistingDialogOpen}
+          onDialogOpenChange={setIsExistingDialogOpen}
+          onSwitchNew={() => {
+            setIsExistingDialogOpen(false);
+            setProcessTab('new');
+            setIsDialogOpen(true);
+          }}
+        />
+      ) : null}
 
     </div>
   );

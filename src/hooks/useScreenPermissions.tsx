@@ -13,6 +13,8 @@ export function useScreenPermissions() {
     (async () => {
       setLoading(true);
       const merged = new Set<string>();
+      const explicitProcessPermissions = new Set<string>();
+      const processKeys = new Set(['vendor_invitations_new', 'vendor_invitations_existing', 'existing_vendor_reconciliation']);
 
       // 2. Custom roles assigned to this user (load first so we know whether to skip approver placeholder perms)
       const { data: assigns, error: aErr } = await supabase
@@ -32,7 +34,10 @@ export function useScreenPermissions() {
           .select('screen_key, can_access')
           .eq('role', userRole);
         if (error) console.error(error);
-        else (data ?? []).filter((r) => r.can_access).forEach((r) => merged.add(r.screen_key));
+        else (data ?? []).forEach((r) => {
+          if (processKeys.has(r.screen_key)) explicitProcessPermissions.add(r.screen_key);
+          if (r.can_access) merged.add(r.screen_key);
+        });
       }
 
       if (roleIds.length > 0) {
@@ -42,9 +47,14 @@ export function useScreenPermissions() {
           .in('custom_role_id', roleIds);
         if (pErr) console.error(pErr);
         (perms ?? []).forEach((p: any) => {
+          if (processKeys.has(p.screen_key)) explicitProcessPermissions.add(p.screen_key);
           if (p.can_access && p.custom_roles?.is_active) merged.add(p.screen_key);
         });
       }
+
+      if (!explicitProcessPermissions.has('vendor_invitations_new') && merged.has('vendor_invitations')) merged.add('vendor_invitations_new');
+      if (!explicitProcessPermissions.has('vendor_invitations_existing') && merged.has('vendor_invitations')) merged.add('vendor_invitations_existing');
+      if (!explicitProcessPermissions.has('existing_vendor_reconciliation') && merged.has('sap_sync')) merged.add('existing_vendor_reconciliation');
 
       if (!cancelled) {
         setAllowed(merged);

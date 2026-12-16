@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Shield, Building2 } from 'lucide-react';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AppRole } from '@/components/admin/ChangeRoleDialog';
 
 const BUILTIN_ROLES: AppRole[] = ['vendor', 'finance', 'purchase', 'approver', 'customer_admin', 'admin', 'sharvi_admin'];
@@ -37,7 +38,10 @@ export const SCREENS: { key: string; label: string }[] = [
   { key: 'role_permissions', label: 'Role Permissions' },
   { key: 'admin_configuration', label: 'Admin Configuration' },
   { key: 'sharvi_admin_console', label: 'Sharvi Admin Console' },
-  { key: 'vendor_invitations', label: 'Vendor Invitations' },
+  { key: 'vendor_invitations', label: 'Vendor Invitations (Legacy)' },
+  { key: 'vendor_invitations_new', label: 'New Vendor Invitations' },
+  { key: 'vendor_invitations_existing', label: 'Existing Vendor Invitations' },
+  { key: 'existing_vendor_reconciliation', label: 'Existing Vendor Reconciliation' },
   { key: 'custom_roles', label: 'Custom Roles' },
   { key: 'form_builder', label: 'Form Builder' },
   { key: 'sap_api_settings', label: 'SAP API Settings' },
@@ -53,8 +57,14 @@ interface Props {
   tenantLabel?: string;
 }
 
+export const VENDOR_PROCESS_SCREENS = {
+  new: ['vendor_invitations_new'],
+  existing: ['vendor_invitations_existing', 'existing_vendor_reconciliation'],
+} as const;
+
 export default function RolePermissions({ tenantId = null, tenantLabel = 'All Tenants (Global)' }: Props) {
   const { user } = useAuth();
+  const [processView, setProcessView] = useState<'all' | 'new' | 'existing'>('all');
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [matrix, setMatrix] = useState<Matrix>({});
@@ -107,6 +117,15 @@ export default function RolePermissions({ tenantId = null, tenantLabel = 'All Te
       if (!m[key]) m[key] = {};
       m[key][row.screen_key] = row.can_access;
     });
+    // Backward-compatible fallback only when no explicit process row exists.
+    const applyFallback = (key: string, rows: { screen_key: string }[]) => {
+      const explicit = new Set(rows.map((row) => row.screen_key));
+      if (!explicit.has('vendor_invitations_new')) m[key].vendor_invitations_new = !!m[key].vendor_invitations;
+      if (!explicit.has('vendor_invitations_existing')) m[key].vendor_invitations_existing = !!m[key].vendor_invitations;
+      if (!explicit.has('existing_vendor_reconciliation')) m[key].existing_vendor_reconciliation = !!m[key].sap_sync;
+    };
+    BUILTIN_ROLES.forEach((role) => applyFallback(role, (permsRes.data ?? []).filter((row) => row.role === role)));
+    (customRolesRes.data ?? []).forEach((role) => applyFallback(`custom:${role.id}`, (customPermsRes.data ?? []).filter((row) => row.custom_role_id === role.id)));
     setCustomRoles(customRolesRes.data ?? []);
     setMatrix(m);
     setLoading(false);
@@ -153,6 +172,8 @@ export default function RolePermissions({ tenantId = null, tenantLabel = 'All Te
     });
   };
 
+  const visibleScreens = processView === 'all' ? SCREENS : SCREENS.filter((screen) => (VENDOR_PROCESS_SCREENS[processView] as readonly string[]).includes(screen.key));
+
   const allColumns: { key: string; label: string; isCustom: boolean }[] = [
     ...BUILTIN_ROLES.map((r) => ({ key: r as string, label: r.replace('_', ' '), isCustom: false })),
     ...customRoles.map((c) => ({ key: `custom:${c.id}`, label: c.name, isCustom: true })),
@@ -197,6 +218,13 @@ export default function RolePermissions({ tenantId = null, tenantLabel = 'All Te
                   ))}
                 </div>
               )}
+              <div className="mb-4">
+                <p className="text-sm font-medium mb-2">Vendor Process Access</p>
+                <Tabs value={processView} onValueChange={(value) => setProcessView(value as 'all' | 'new' | 'existing')}>
+                  <TabsList><TabsTrigger value="all">All Screens</TabsTrigger><TabsTrigger value="new">New Vendor</TabsTrigger><TabsTrigger value="existing">Existing Vendor</TabsTrigger></TabsList>
+                </Tabs>
+                {processView !== 'all' && <p className="text-xs text-muted-foreground mt-2">Approval-stage permissions remain shared by both processes.</p>}
+              </div>
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse">
                   <thead>
@@ -217,7 +245,7 @@ export default function RolePermissions({ tenantId = null, tenantLabel = 'All Te
                   </tr>
                 </thead>
                 <tbody>
-                  {SCREENS.map((s, idx) => (
+                  {visibleScreens.map((s, idx) => (
                     <tr key={s.key} className={idx % 2 ? 'bg-muted/30' : ''}>
                       <td className="p-3 sticky left-0 bg-inherit text-sm font-medium border-b">{s.label}</td>
                       {allColumns.map((c) => (

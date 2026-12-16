@@ -52,7 +52,8 @@ const drawerNavItems = [
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, screenKey: 'dashboard' },
   { label: 'Sharvi Admin Console', href: '/sharvi-admin', icon: Wrench, screenKey: 'sharvi_admin_console' },
   { label: 'Form Builder', href: '/admin/form-builder', icon: Layers, screenKey: 'form_builder' },
-  { label: 'Vendor Invitations', href: '/admin/invitations', icon: Mail, screenKey: 'vendor_invitations' },
+  { label: 'Vendor Invitations', href: '/admin/invitations', icon: Mail, screenKey: 'vendor_invitations', anyScreenKeys: ['vendor_invitations', 'vendor_invitations_new', 'vendor_invitations_existing'] },
+  { label: 'Existing Vendor Approvals', href: '/approvals/existing-vendor', icon: UserCheck, screenKey: 'existing_vendor_approvals', anyScreenKeys: ['buyer_approval', 'scm_manager_approval', 'scm_head_approval', 'finance1_approval', 'finance2_approval', 'ceo_approval'] },
   { label: 'User Management', href: '/admin/users', icon: UserCog, screenKey: 'user_management' },
   { label: 'Buyer Approval', href: '/approvals/buyer', icon: UserCheck, screenKey: 'buyer_approval' },
   { label: 'SCM Approval', href: '/approvals/scm-manager', icon: ShoppingCart, screenKey: 'scm_manager_approval' },
@@ -61,6 +62,7 @@ const drawerNavItems = [
   { label: 'Finance 2 Approval', href: '/approvals/finance-2', icon: IndianRupee, screenKey: 'finance2_approval' },
   { label: 'CEO Office Approval', href: '/approvals/ceo', icon: Crown, screenKey: 'ceo_approval' },
   { label: 'SAP Sync', href: '/sap/sync', icon: RefreshCw, screenKey: 'sap_sync' },
+  { label: 'Existing Vendor Reconciliation', href: '/sap/existing-vendor-reconciliation', icon: ClipboardCheck, screenKey: 'existing_vendor_reconciliation' },
   { label: 'SAP API Settings', href: '/sap/api-settings', icon: Settings, screenKey: 'sap_api_settings' },
   { label: 'KYC API Settings', href: '/admin/kyc-api-settings', icon: ShieldCheck, screenKey: 'kyc_api_settings' },
   { label: 'All Vendors', href: '/vendors', icon: Users, screenKey: 'vendors' },
@@ -81,7 +83,7 @@ export function MobileHeader({ userName, userRole, onSignOut }: MobileHeaderProp
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { can, loading: permsLoading } = useScreenPermissions();
-  const visibleNavItems = permsLoading ? [] : drawerNavItems.filter((i) => can(i.screenKey));
+  const visibleNavItems = permsLoading ? [] : drawerNavItems.filter((i) => i.anyScreenKeys ? i.anyScreenKeys.some((key) => can(key)) : can(i.screenKey));
   const {
     myTenants, activeTenantId, setActiveTenantId,
     isSuperAdmin, isCrossTenantReviewer, isScmManager,

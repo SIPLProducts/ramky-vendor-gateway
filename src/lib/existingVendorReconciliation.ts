@@ -1,0 +1,74 @@
+export const FIELDS = ['legal_name', 'trade_name', 'pan', 'gstin', 'msme_number', 'account_number', 'ifsc_code'] as const;
+export type Field = typeof FIELDS[number];
+export const LABELS: Record<Field, string> = { legal_name: 'Legal Name', trade_name: 'Trade Name', pan: 'PAN', gstin: 'GSTIN', msme_number: 'MSME Number', account_number: 'Account Number', ifsc_code: 'IFSC Code' };
+export type Values = Partial<Record<Field, unknown>> & Record<string, any>;
+export interface Decision { decision: 'accept_vendor' | 'retain_sap'; status?: string }
+export interface Revalidation {
+  id: string; vendor_name?: string; sap_vendor_code?: string; bp_number?: string; status: string;
+  sap_master_snapshot: Values; current_sap_snapshot: Values; vendor_submitted_data: Values;
+  kyc_api_results: Record<string, any>;
+  reconciliation_decisions: Partial<Record<Field, Decision>>; clarification_fields?: string[];
+}
+
+const PATHS: Record<Field, string[][]> = {
+  legal_name: [['legal_name'], ['legalName'], ['name'], ['gst', 'name'], ['gst', 'legalName'], ['pan', 'name']],
+  trade_name: [['trade_name'], ['tradeName'], ['gst', 'trade_name'], ['gst', 'tradeName']],
+  pan: [['pan'], ['pan', 'pan'], ['pan', 'number']],
+  gstin: [['gstin'], ['gst', 'gstin']],
+  msme_number: [['msme_number'], ['udyamNumber'], ['msme', 'msme'], ['msme', 'udyamNumber']],
+  account_number: [['account_number'], ['accountNumber'], ['bank', 'account'], ['bank', 'accountNumber']],
+  ifsc_code: [['ifsc_code'], ['ifsc'], ['bank', 'ifsc']],
+};
+export function sourceValue(source: Values | undefined, field: Field): unknown {
+  if (!source) return '';
+  for (const path of PATHS[field]) {
+    let value: any = source;
+    for (const key of path) value = value?.[key];
+    if (value !== undefined && value !== null && typeof value !== 'object' && String(value).trim()) return value;
+  }
+  return '';
+}
+export function normalize(field: Field, value: unknown): string {
+  if (typeof value !== 'string' && typeof value !== 'number') return '';
+  const text = String(value).normalize('NFKC').trim().toUpperCase();
+  return field === 'legal_name' || field === 'trade_name' ? text.replace(/\s+/g, ' ') : text.replace(/[\s-]+/g, '');
+}
+export function displayValue(field: Field, value: unknown): string {
+  const text = typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
+  if (!text) return '—';
+  return field === 'account_number' || field === 'ifsc_code' ? `••••${text.length > 4 ? text.slice(-4) : ''}` : text;
+}
+export function kycValue(record: Revalidation, field: Field): { verified: boolean; value: unknown } {
+  const section = field === 'account_number' || field === 'ifsc_code' ? 'bank' : field === 'msme_number' ? 'msme' : field === 'gstin' || field === 'trade_name' ? 'gst' : 'pan';
+  const entry = record.kyc_api_results?.[section] || record.kyc_api_results?.[field];
+  if (!entry) return { verified: false, value: '' };
+  const keyByField: Record<Field, string[]> = {
+    legal_name: ['name', 'legal_name', 'holder_name'], trade_name: ['trade_name', 'tradeName'], pan: ['pan', 'number'], gstin: ['gstin'], msme_number: ['msme', 'udyamNumber'], account_number: ['account', 'accountNumber'], ifsc_code: ['ifsc', 'ifsc_code'],
+  };
+  let value = entry.value;
+  for (const key of keyByField[field]) value = value || entry.input?.[key] || entry.data?.[key];
+  return { verified: entry.verified === true, value: value || '' };
+}
+export type Result = 'match' | 'sap_mismatch' | 'change_detected' | 'not_verified' | 'clarification_requested';
+export function compareField(record: Revalidation, field: Field) {
+  const invitation = normalize(field, sourceValue(record.sap_master_snapshot, field));
+  const current = normalize(field, sourceValue(record.current_sap_snapshot, field));
+  const vendor = normalize(field, sourceValue(record.vendor_submitted_data, field));
+  const kyc = kycValue(record, field);
+  const verified = !!vendor && kyc.verified && normalize(field, kyc.value) === vendor;
+  const sapChanged = invitation !== current;
+  const vendorChanged = vendor !== current;
+  const clarification = record.clarification_fields?.includes(field) === true;
+  const result: Result = clarification ? 'clarification_requested' : sapChanged ? 'sap_mismatch' : vendorChanged ? 'change_detected' : !verified ? 'not_verified' : 'match';
+  const decision = record.reconciliation_decisions?.[field];
+  const bank = field === 'account_number' || field === 'ifsc_code';
+  const validDecision = decision?.decision === 'retain_sap' || decision?.decision === 'accept_vendor';
+  const confirmed = decision?.status === 'confirmed' || (!bank && decision?.decision === 'retain_sap' && decision?.status !== 'rejected' && decision?.status !== 'pending');
+  const resolved = !clarification && (!vendorChanged || (validDecision && confirmed));
+  return { field, result, resolved, verified, sapChanged, vendorChanged, decision };
+}
+export function reconciliationReadiness(record: Revalidation) {
+  const unresolved = FIELDS.filter(field => !compareField(record, field).resolved);
+  const editable = ['reconciliation_pending', 'under_review'].includes(record.status);
+  return { ready: editable && unresolved.length === 0, editable, unresolved };
+}

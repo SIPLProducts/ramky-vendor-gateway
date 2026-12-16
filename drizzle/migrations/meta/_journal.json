@@ -43,6 +43,13 @@
       "when": 1795007774195,
       "tag": "0005_add_vendor_submit_comments",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797385810062,
+      "tag": "0006_add_existing_vendor_revalidation",
+      "breakpoints": true
     }
   ]
 }

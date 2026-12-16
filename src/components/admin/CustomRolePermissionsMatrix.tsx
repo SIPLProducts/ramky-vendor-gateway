@@ -6,7 +6,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { SCREENS } from '@/pages/RolePermissions';
+import { SCREENS, VENDOR_PROCESS_SCREENS } from '@/pages/RolePermissions';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Loader2, Save } from 'lucide-react';
 
 interface Props {
@@ -23,6 +24,8 @@ export function CustomRolePermissionsMatrix({ customRoleId, onDirtyChange, onSav
   const [draft, setDraft] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [processView, setProcessView] = useState<'all' | 'new' | 'existing'>('all');
+  const visibleScreens = processView === 'all' ? SCREENS : SCREENS.filter((screen) => (VENDOR_PROCESS_SCREENS[processView] as readonly string[]).includes(screen.key));
 
   useEffect(() => {
     (async () => {
@@ -37,6 +40,10 @@ export function CustomRolePermissionsMatrix({ customRoleId, onDirtyChange, onSav
       const map: Record<string, boolean> = {};
       SCREENS.forEach((s) => { map[s.key] = false; });
       (data ?? []).forEach((r) => { map[r.screen_key] = r.can_access; });
+      const explicit = new Set((data ?? []).map((row) => row.screen_key));
+      if (!explicit.has('vendor_invitations_new')) map.vendor_invitations_new = !!map.vendor_invitations;
+      if (!explicit.has('vendor_invitations_existing')) map.vendor_invitations_existing = !!map.vendor_invitations;
+      if (!explicit.has('existing_vendor_reconciliation')) map.existing_vendor_reconciliation = !!map.sap_sync;
       setSaved(map);
       setDraft(map);
       setLoading(false);
@@ -111,8 +118,15 @@ export function CustomRolePermissionsMatrix({ customRoleId, onDirtyChange, onSav
         )}
       </div>
 
+      <div>
+        <p className="text-sm font-medium mb-2">Vendor Process Access</p>
+        <Tabs value={processView} onValueChange={(value) => setProcessView(value as 'all' | 'new' | 'existing')}>
+          <TabsList><TabsTrigger value="all">All Screens</TabsTrigger><TabsTrigger value="new">New Vendor</TabsTrigger><TabsTrigger value="existing">Existing Vendor</TabsTrigger></TabsList>
+        </Tabs>
+        {processView !== 'all' && <p className="text-xs text-muted-foreground mt-2">Approval-stage permissions remain shared by both processes.</p>}
+      </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[50vh] overflow-y-auto pr-1">
-        {SCREENS.map((s) => (
+        {visibleScreens.map((s) => (
           <label
             key={s.key}
             className="flex items-center gap-2 p-2 border rounded-md cursor-pointer hover:bg-muted/50"

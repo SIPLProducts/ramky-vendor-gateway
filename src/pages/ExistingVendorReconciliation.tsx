@@ -1,0 +1,128 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { PaginatedRecords } from '@/components/ui/paginated-records';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { FIELDS, LABELS, compareField, displayValue, sourceValue, kycValue, reconciliationReadiness, type Field, type Revalidation } from '@/lib/existingVendorReconciliation';
+import { ApiLoader } from '@/components/common/ApiLoader';
+import { formatDateTime } from '@/lib/dateFormat';
+
+type Document = { id: string; document_type: string; file_path: string; is_current?: boolean };
+type Event = { id: string; action: string; created_at: string; from_status?: string; to_status?: string };
+type Detail = { revalidation: Revalidation; documents: Document[]; events: Event[] };
+type Action = 'list' | 'detail' | 'decision' | 'clarify' | 'reconcile' | 'confirm_manual_sync' | 'refresh_sap';
+async function request<T>(action: Action, payload: Record<string, unknown> = {}): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('manage-existing-vendor-reconciliation', { body: { action, ...payload } });
+  let responseData = data;
+  if (error && !responseData) {
+    try { responseData = await (error as any).context?.clone?.().json(); } catch { /* safe fallback below */ }
+  }
+  if (error || !responseData || responseData.error || responseData.success === false) throw new Error(responseData?.error || error?.message || 'The request could not be completed. Refresh and try again.');
+  return responseData as T;
+}
+const humanize = (value: string) => value.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+const statusLabel = (value: string) => ['invited', 'draft', 'submitted', 'in_approval', 'clarification_pending', 'reconciliation_pending', 'under_review', 'reconciled', 'synced_to_sap', 'completed', 'rejected', 'cancelled'].includes(value) ? humanize(value) : 'Unknown Status';
+// Never render arbitrary event payloads/comments: these can contain unmasked bank values.
+const eventLabel = (value: string) => ['decision', 'clarify', 'reconcile', 'confirm_manual_sync', 'refresh_sap', 'submitted', 'approved', 'rejected', 'clarification_requested', 'reconciled', 'manual_sync_confirmed', 'manual_sap_sync_confirmed', 'automated_sap_sync_completed', 'dms_sync_completed', 'reconciliation_decision', 'bank_change_pending_second_review', 'sap_snapshot_refreshed'].includes(value) ? humanize(value) : 'Workflow Event';
+function Failure({ retry }: { retry: () => void }) {
+  return <div role="alert" className="space-y-2 rounded-md border border-destructive p-4 text-destructive"><p>Unable To Load Records. Your Access May Have Changed Or The Service May Be Unavailable.</p><Button variant="outline" onClick={retry}>Try Again</Button></div>;
+}
+export default function ExistingVendorReconciliation() {
+  const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
+  const queue = useQuery({ queryKey: ['existing-vendor-reconciliation', 'list'], queryFn: async () => {
+    const result = await request<{ items: Revalidation[] }>('list');
+    if (!Array.isArray(result.items)) throw new Error('Invalid Queue Response');
+    return result.items;
+  } });
+  const filtered = (queue.data ?? []).filter(r => [r.vendor_name, r.sap_vendor_code, r.bp_number, r.status].some(v => v?.toLowerCase().includes(search.trim().toLowerCase())));
+  return <main className="space-y-6 p-6 text-foreground">
+    <header><h1 className="text-2xl font-semibold">Existing Vendor Reconciliation</h1><p className="text-muted-foreground">Compare Vendor Changes, Resolve Differences, And Record Manual SAP Sync.</p></header>
+    <Card><CardHeader><CardTitle>Reconciliation Queue</CardTitle></CardHeader><CardContent className="space-y-4">
+      <label className="block space-y-2"><span>Search Vendors</span><Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Vendor Name, SAP Code, BP Number, Or Status" /></label>
+      <Button variant="outline" disabled={queue.isFetching} onClick={() => void queue.refetch()}>Refresh Queue</Button>
+      {queue.isPending ? <ApiLoader label="Loading Reconciliation Queue…" /> : queue.isError ? <Failure retry={() => void queue.refetch()} /> : !filtered.length ? <p role="status">{search ? 'No Vendors Match Your Search.' : 'No Vendors Awaiting Reconciliation.'}</p> : <>
+        <p className="text-sm text-muted-foreground">{filtered.length} Records</p>
+        <PaginatedRecords items={filtered} resetKey={search}>{items => <Table><TableHeader><TableRow>{['Vendor', 'SAP Vendor Code', 'BP Number', 'Status', 'Action'].map(h => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader><TableBody>{items.map(r => <TableRow key={r.id}><TableCell>{r.vendor_name || 'Unnamed Vendor'}</TableCell><TableCell>{r.sap_vendor_code || '—'}</TableCell><TableCell>{r.bp_number || '—'}</TableCell><TableCell>{statusLabel(r.status)}</TableCell><TableCell><Button variant={selected === r.id ? 'default' : 'outline'} aria-pressed={selected === r.id} onClick={() => setSelected(r.id)}>Review<span className="sr-only"> {r.vendor_name || r.sap_vendor_code}</span></Button></TableCell></TableRow>)}</TableBody></Table>}</PaginatedRecords>
+      </>}
+    </CardContent></Card>
+    {selected && <Workbench key={selected} id={selected} close={() => setSelected(null)} />}
+  </main>;
+}
+function Workbench({ id, close }: { id: string; close: () => void }) {
+  const client = useQueryClient();
+  const [comments, setComments] = useState('');
+  const [sapReference, setSapReference] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
+  const [fields, setFields] = useState<Field[]>([]);
+  const [notice, setNotice] = useState('');
+  const [downloadError, setDownloadError] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const query = useQuery({ queryKey: ['existing-vendor-reconciliation', 'detail', id], queryFn: async () => {
+    const result = await request<Detail>('detail', { id });
+    if (!result.revalidation || result.revalidation.id !== id || !Array.isArray(result.documents) || !Array.isArray(result.events)) throw new Error('Invalid Detail Response');
+    return result;
+  } });
+  const mutation = useMutation({ mutationFn: ({ action, payload }: { action: Action; payload?: Record<string, unknown> }) => request(action, { id, ...payload }), onSuccess: async (_, variables) => {
+    setNotice(variables.action === 'decision' && variables.payload?.decision === 'accept_vendor' && ['account_number', 'ifsc_code'].includes(String(variables.payload.field)) ? 'Bank Change Submitted. Pending Independent Second Review; Only Server Approval Can Resolve It.' : 'Action Saved. Review The Updated Record Before Continuing.');
+    setComments(''); setFields([]); setConfirmed(false); setSapReference('');
+    await client.invalidateQueries({ queryKey: ['existing-vendor-reconciliation'] });
+  } });
+  const integration = useMutation({
+    mutationFn: async (kind: 'sap' | 'dms') => {
+      const { data, error } = await supabase.functions.invoke(`sync-existing-vendor-${kind}`, { body: { id } });
+      let responseData = data;
+      if (error && !responseData) { try { responseData = await (error as any).context?.clone?.().json(); } catch { /* fallback below */ } }
+      if (error || responseData?.error) throw new Error(responseData?.error || error?.message || 'Synchronization failed.');
+      return responseData;
+    },
+    onSuccess: async (_, kind) => {
+      setNotice(kind === 'sap' ? 'SAP confirmed the existing-vendor update successfully.' : 'SAP confirmed all replacement documents were created successfully.');
+      await client.invalidateQueries({ queryKey: ['existing-vendor-reconciliation'] });
+    },
+  });
+  const busy = mutation.isPending || integration.isPending || query.isFetching;
+  const run = (action: Action, payload: Record<string, unknown> = {}) => { setNotice(''); mutation.mutate({ action, payload }); };
+  async function download(doc: Document) {
+    setDownloading(true); setDownloadError(false);
+    try {
+      const { data, error } = await supabase.storage.from('existing-vendor-documents').createSignedUrl(doc.file_path, 60, { download: true });
+      if (error || !data?.signedUrl) throw new Error('Download Failed');
+      const anchor = document.createElement('a'); anchor.href = data.signedUrl; anchor.rel = 'noopener noreferrer'; anchor.target = '_blank'; anchor.click();
+    } catch { setDownloadError(true); } finally { setDownloading(false); }
+  }
+  if (query.isPending) return <ApiLoader label="Loading Vendor Comparison…" />;
+  if (query.isError || !query.data) return <Failure retry={() => void query.refetch()} />;
+  const { revalidation: r, documents, events } = query.data;
+  const readiness = reconciliationReadiness(r);
+  const commentsReady = comments.trim().length > 0;
+  return <section aria-label="Vendor Reconciliation Detail" className="space-y-4">
+    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-semibold">{r.vendor_name || 'Vendor Review'} — {statusLabel(r.status)}</h2><Button variant="outline" disabled={mutation.isPending} onClick={close}>Close Review</Button></div>
+    <p className="text-sm text-muted-foreground">Bank Values Are Masked. Accepting A Bank Account Or IFSC Change Requires Server-Enforced Maker–Checker Approval By An Independent Reviewer. This Screen Does Not Perform SAP Or DMS Writes.</p>
+    {mutation.isError && <p role="alert" className="text-destructive">{(mutation.error as Error)?.message || 'Action failed. Refresh the record before retrying.'}</p>}
+    {integration.isError && <p role="alert" className="text-destructive">{(integration.error as Error)?.message || 'Synchronization failed.'}</p>}
+    {notice && <p role="status">{notice}</p>}
+    <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy} onClick={() => void query.refetch()}>Reload Detail</Button><Button variant="outline" disabled={busy || !readiness.editable} onClick={() => run('refresh_sap')}>Refresh SAP Snapshot</Button></div>
+    <p className="text-sm text-muted-foreground">Snapshot refresh replaces the current SAP comparison values and clears prior decisions so they must be reviewed again.</p>
+    <Card><CardHeader><CardTitle>Field Comparison</CardTitle></CardHeader><CardContent>
+      <Table><TableHeader><TableRow>{['Field', 'SAP At Invitation', 'Current SAP', 'Vendor Submitted', 'KYC Verified', 'Result', 'Action'].map(h => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader><TableBody>{FIELDS.map(field => {
+        const row = compareField(r, field); const kyc = kycValue(r, field);
+        return <TableRow key={field}><TableCell className="font-medium">{LABELS[field]}</TableCell>{[sourceValue(r.sap_master_snapshot, field), sourceValue(r.current_sap_snapshot, field), sourceValue(r.vendor_submitted_data, field)].map((v, i) => <TableCell key={i}>{displayValue(field, v)}</TableCell>)}<TableCell>{kyc.verified ? displayValue(field, kyc.value) : 'Not Verified'}</TableCell><TableCell>{humanize(row.result)}<p className="text-xs text-muted-foreground">{row.resolved ? 'Resolved' : 'Resolution Required'}</p>{row.decision && <p className="text-xs">{row.decision.decision === 'accept_vendor' ? 'Accept Vendor' : 'Retain SAP'}{row.decision.status === 'confirmed' ? ' — Confirmed' : ['account_number', 'ifsc_code'].includes(field) && row.decision.decision === 'accept_vendor' ? ' — Pending Second Review' : ''}</p>}</TableCell><TableCell><div className="flex min-w-40 flex-col gap-2"><Button size="sm" disabled={busy || !readiness.editable || !commentsReady} aria-label={`Accept Vendor ${LABELS[field]}`} onClick={() => run('decision', { field, decision: 'accept_vendor', comment: comments.trim() })}>Accept Vendor</Button><Button size="sm" variant="outline" disabled={busy || !readiness.editable || !commentsReady} aria-label={`Retain SAP ${LABELS[field]}`} onClick={() => run('decision', { field, decision: 'retain_sap', comment: comments.trim() })}>Retain SAP</Button><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={fields.includes(field)} disabled={busy || !readiness.editable} onChange={e => setFields(previous => e.target.checked ? [...previous, field] : previous.filter(f => f !== field))} /><span>Clarify<span className="sr-only"> {LABELS[field]}</span></span></label></div></TableCell></TableRow>;
+      })}</TableBody></Table>
+    </CardContent></Card>
+    <Card><CardHeader><CardTitle>Review Actions</CardTitle></CardHeader><CardContent className="space-y-4">
+      <label className="block space-y-2"><span>Comments (Required For Review Actions)</span><Textarea value={comments} onChange={e => setComments(e.target.value)} maxLength={4000} disabled={busy} /></label><p className="text-sm text-muted-foreground">Do Not Include Bank Account Numbers Or IFSC Values In Comments.</p>
+      <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy || !readiness.editable || !commentsReady || !fields.length} onClick={() => run('clarify', { fields, comments: comments.trim() })}>Request Clarification</Button><Button disabled={busy || !readiness.ready || !commentsReady || fields.length > 0} onClick={() => run('reconcile', { comments: comments.trim() })}>Reconcile</Button></div>
+      <p role="status" className="text-sm text-muted-foreground">{readiness.unresolved.length ? `Resolve: ${readiness.unresolved.map(f => LABELS[f]).join(', ')}.` : readiness.editable ? 'All Fields Resolved.' : 'This Status Does Not Allow Reconciliation.'}</p>
+      {r.status === 'reconciled' && <Button variant="outline" disabled={busy} onClick={() => integration.mutate('sap')}>Run Automated SAP Update</Button>}
+      {r.status === 'synced_to_sap' && <Button variant="outline" disabled={busy} onClick={() => integration.mutate('dms')}>Sync Replacement Documents To DMS</Button>}
+      <fieldset disabled={busy || r.status !== 'reconciled'} className="space-y-3 rounded-md border p-4"><legend>Manual SAP Sync Confirmation</legend><p className="text-sm text-muted-foreground">Available After Reconciliation. Confirm Only After The SAP Update Has Been Completed Outside This Portal.</p><label className="block space-y-2"><span>SAP Reference (Required)</span><Input value={sapReference} maxLength={200} onChange={e => setSapReference(e.target.value)} /></label><label className="flex items-center gap-2"><input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /><span>I Confirm The Manual SAP Update Is Complete</span></label><Button disabled={!confirmed || !sapReference.trim() || !commentsReady} onClick={() => run('confirm_manual_sync', { sapReference: sapReference.trim(), comments: comments.trim() })}>Confirm Manual Sync</Button></fieldset>
+    </CardContent></Card>
+    <Card><CardHeader><CardTitle>Documents</CardTitle></CardHeader><CardContent className="space-y-2">{downloadError && <p role="alert" className="text-destructive">Download Unavailable. Check Your Access And Try Again.</p>}{!documents.length ? <p>No Documents Available.</p> : <PaginatedRecords items={documents}>{page => <ul className="space-y-2">{page.map(doc => <li key={doc.id}><Button variant="outline" disabled={downloading} onClick={() => void download(doc)}>Download {['pan', 'gst', 'msme', 'bank'].includes(doc.document_type) ? humanize(doc.document_type) : 'Vendor'} Document{doc.is_current === false ? ' (Previous)' : ''}<span className="sr-only"> {doc.id}</span></Button></li>)}</ul>}</PaginatedRecords>}<p className="text-sm text-muted-foreground">Authorized Download Links Expire After 60 Seconds.</p></CardContent></Card>
+    <Card><CardHeader><CardTitle>Event Timeline</CardTitle></CardHeader><CardContent>{!events.length ? <p>No Events Recorded.</p> : <PaginatedRecords items={[...events].sort((a, b) => b.created_at.localeCompare(a.created_at))}>{page => <ol className="space-y-3">{page.map(event => <li key={event.id} className="border-l-2 border-border pl-4"><p className="font-medium">{eventLabel(event.action)}</p><p className="text-sm text-muted-foreground">{Number.isNaN(Date.parse(event.created_at)) ? 'Date Unavailable' : formatDateTime(event.created_at)}</p>{event.to_status && <p className="text-sm">{event.from_status ? `${statusLabel(event.from_status)} → ` : ''}{statusLabel(event.to_status)}</p>}</li>)}</ol>}</PaginatedRecords>}<p className="mt-3 text-sm text-muted-foreground">Free-Text Event Details Are Hidden To Protect Bank Information.</p></CardContent></Card>
+  </section>;
+}

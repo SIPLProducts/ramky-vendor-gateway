@@ -24,6 +24,7 @@ export type Database = {
           is_encrypted: boolean | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           api_provider_id: string
           created_at?: string | null
@@ -84,6 +85,7 @@ export type Database = {
           timeout_seconds: number | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           auth_header_name?: string | null
           auth_header_prefix?: string | null
@@ -166,6 +168,7 @@ export type Database = {
           level_id: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           added_at?: string
           added_by?: string | null
@@ -208,6 +211,7 @@ export type Database = {
           tenant_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           approval_mode?: string
           created_at?: string
@@ -259,6 +263,7 @@ export type Database = {
           step_order: number
           workflow_id: string
         }
+        ComputedFields: never
         Insert: {
           auto_approve_after_days?: number | null
           can_reject?: boolean | null
@@ -306,6 +311,7 @@ export type Database = {
           updated_at: string | null
           workflow_name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -343,6 +349,7 @@ export type Database = {
           user_id: string | null
           vendor_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -392,6 +399,7 @@ export type Database = {
           tenant_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           buyer_user_id: string
           ceo_office_user_id?: string | null
@@ -449,6 +457,7 @@ export type Database = {
           skip_buyer_stage: boolean
           tenant_id: string
         }
+        ComputedFields: never
         Insert: {
           buyer_user_id: string
           created_at?: string
@@ -488,6 +497,7 @@ export type Database = {
           screen_key: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           can_access?: boolean
           created_at?: string
@@ -525,6 +535,7 @@ export type Database = {
           tenant_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -555,6 +566,268 @@ export type Database = {
           },
         ]
       }
+      existing_vendor_approval_progress: {
+        Row: {
+          acted_at: string | null
+          acted_by: string | null
+          assigned_to: string | null
+          comments: string | null
+          created_at: string
+          id: string
+          level_number: number
+          revalidation_id: string
+          stage: string
+          started_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          acted_at?: string | null
+          acted_by?: string | null
+          assigned_to?: string | null
+          comments?: string | null
+          created_at?: string
+          id?: string
+          level_number: number
+          revalidation_id: string
+          stage: string
+          started_at?: string | null
+          status?: string
+        }
+        Update: {
+          acted_at?: string | null
+          acted_by?: string | null
+          assigned_to?: string | null
+          comments?: string | null
+          created_at?: string
+          id?: string
+          level_number?: number
+          revalidation_id?: string
+          stage?: string
+          started_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "existing_vendor_approval_progress_revalidation_id_fkey"
+            columns: ["revalidation_id"]
+            isOneToOne: false
+            referencedRelation: "existing_vendor_revalidations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      existing_vendor_documents: {
+        Row: {
+          document_type: string
+          file_name: string
+          file_path: string
+          file_size: number | null
+          id: string
+          is_current: boolean
+          mime_type: string | null
+          revalidation_id: string
+          uploaded_at: string
+          uploaded_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          document_type: string
+          file_name: string
+          file_path: string
+          file_size?: number | null
+          id?: string
+          is_current?: boolean
+          mime_type?: string | null
+          revalidation_id: string
+          uploaded_at?: string
+          uploaded_by?: string | null
+        }
+        Update: {
+          document_type?: string
+          file_name?: string
+          file_path?: string
+          file_size?: number | null
+          id?: string
+          is_current?: boolean
+          mime_type?: string | null
+          revalidation_id?: string
+          uploaded_at?: string
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "existing_vendor_documents_revalidation_id_fkey"
+            columns: ["revalidation_id"]
+            isOneToOne: false
+            referencedRelation: "existing_vendor_revalidations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      existing_vendor_revalidation_events: {
+        Row: {
+          acted_by: string | null
+          action: string
+          comments: string | null
+          created_at: string
+          details: NonNullable<Json>
+          from_status: string | null
+          id: string
+          revalidation_id: string
+          stage: string | null
+          to_status: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          acted_by?: string | null
+          action: string
+          comments?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          from_status?: string | null
+          id?: string
+          revalidation_id: string
+          stage?: string | null
+          to_status?: string | null
+        }
+        Update: {
+          acted_by?: string | null
+          action?: string
+          comments?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          from_status?: string | null
+          id?: string
+          revalidation_id?: string
+          stage?: string | null
+          to_status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "existing_vendor_revalidation_events_revalidation_id_fkey"
+            columns: ["revalidation_id"]
+            isOneToOne: false
+            referencedRelation: "existing_vendor_revalidations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      existing_vendor_revalidations: {
+        Row: {
+          approval_mode: string
+          bp_number: string | null
+          buyer_user_id: string | null
+          clarification_comments: string | null
+          clarification_fields: string[]
+          company_code: string | null
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          current_sap_snapshot: NonNullable<Json>
+          current_stage: string | null
+          dms_synced_at: string | null
+          id: string
+          invitation_id: string
+          kyc_api_results: NonNullable<Json>
+          reconciled_at: string | null
+          reconciliation_decisions: NonNullable<Json>
+          reviewed_by: string | null
+          sap_master_snapshot: NonNullable<Json>
+          sap_vendor_code: string
+          status: string
+          submit_comments: string | null
+          submitted_at: string | null
+          synced_to_sap_at: string | null
+          tenant_id: string
+          updated_at: string
+          updated_by: string | null
+          vendor_name: string | null
+          vendor_submitted_data: NonNullable<Json>
+          vendor_user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          approval_mode: string
+          bp_number?: string | null
+          buyer_user_id?: string | null
+          clarification_comments?: string | null
+          clarification_fields?: string[]
+          company_code?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          current_sap_snapshot?: NonNullable<Json>
+          current_stage?: string | null
+          dms_synced_at?: string | null
+          id?: string
+          invitation_id: string
+          kyc_api_results?: NonNullable<Json>
+          reconciled_at?: string | null
+          reconciliation_decisions?: NonNullable<Json>
+          reviewed_by?: string | null
+          sap_master_snapshot?: NonNullable<Json>
+          sap_vendor_code: string
+          status?: string
+          submit_comments?: string | null
+          submitted_at?: string | null
+          synced_to_sap_at?: string | null
+          tenant_id: string
+          updated_at?: string
+          updated_by?: string | null
+          vendor_name?: string | null
+          vendor_submitted_data?: NonNullable<Json>
+          vendor_user_id?: string | null
+        }
+        Update: {
+          approval_mode?: string
+          bp_number?: string | null
+          buyer_user_id?: string | null
+          clarification_comments?: string | null
+          clarification_fields?: string[]
+          company_code?: string | null
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          current_sap_snapshot?: NonNullable<Json>
+          current_stage?: string | null
+          dms_synced_at?: string | null
+          id?: string
+          invitation_id?: string
+          kyc_api_results?: NonNullable<Json>
+          reconciled_at?: string | null
+          reconciliation_decisions?: NonNullable<Json>
+          reviewed_by?: string | null
+          sap_master_snapshot?: NonNullable<Json>
+          sap_vendor_code?: string
+          status?: string
+          submit_comments?: string | null
+          submitted_at?: string | null
+          synced_to_sap_at?: string | null
+          tenant_id?: string
+          updated_at?: string
+          updated_by?: string | null
+          vendor_name?: string | null
+          vendor_submitted_data?: NonNullable<Json>
+          vendor_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "existing_vendor_revalidations_invitation_id_fkey"
+            columns: ["invitation_id"]
+            isOneToOne: true
+            referencedRelation: "vendor_invitations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "existing_vendor_revalidations_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       form_field_configs: {
         Row: {
           created_at: string | null
@@ -576,6 +849,7 @@ export type Database = {
           validation_message: string | null
           validation_regex: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           default_value?: string | null
@@ -639,6 +913,7 @@ export type Database = {
           tenant_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -682,6 +957,7 @@ export type Database = {
           id: string
           invitation_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email_id?: string | null
@@ -718,6 +994,7 @@ export type Database = {
           user_agent: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           attempt_status: string
           attempted_at?: string
@@ -743,17 +1020,18 @@ export type Database = {
           confidence: number | null
           created_at: string
           document_type: string
-          extracted_data: Json
+          extracted_data: NonNullable<Json>
           id: string
           raw_text: string | null
           user_id: string | null
           vendor_id: string | null
         }
+        ComputedFields: never
         Insert: {
           confidence?: number | null
           created_at?: string
           document_type: string
-          extracted_data?: Json
+          extracted_data?: NonNullable<Json>
           id?: string
           raw_text?: string | null
           user_id?: string | null
@@ -763,7 +1041,7 @@ export type Database = {
           confidence?: number | null
           created_at?: string
           document_type?: string
-          extracted_data?: Json
+          extracted_data?: NonNullable<Json>
           id?: string
           raw_text?: string | null
           user_id?: string | null
@@ -782,15 +1060,16 @@ export type Database = {
       portal_config: {
         Row: {
           config_key: string
-          config_value: Json
+          config_value: NonNullable<Json>
           description: string | null
           id: string
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           config_key: string
-          config_value: Json
+          config_value: NonNullable<Json>
           description?: string | null
           id?: string
           updated_at?: string
@@ -798,7 +1077,7 @@ export type Database = {
         }
         Update: {
           config_key?: string
-          config_value?: Json
+          config_value?: NonNullable<Json>
           description?: string | null
           id?: string
           updated_at?: string
@@ -816,6 +1095,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -846,6 +1126,7 @@ export type Database = {
           tenant_id: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           can_access?: boolean
           created_at?: string | null
@@ -905,6 +1186,7 @@ export type Database = {
           update_method: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           api_type?: string
           auth_type?: string
@@ -971,16 +1253,17 @@ export type Database = {
         Row: {
           config_id: string
           created_at: string
-          extra_headers: Json
+          extra_headers: NonNullable<Json>
           id: string
           password_encrypted: string | null
           updated_at: string
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           config_id: string
           created_at?: string
-          extra_headers?: Json
+          extra_headers?: NonNullable<Json>
           id?: string
           password_encrypted?: string | null
           updated_at?: string
@@ -989,7 +1272,7 @@ export type Database = {
         Update: {
           config_id?: string
           created_at?: string
-          extra_headers?: Json
+          extra_headers?: NonNullable<Json>
           id?: string
           password_encrypted?: string | null
           updated_at?: string
@@ -1017,6 +1300,7 @@ export type Database = {
           source: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           config_id: string
           created_at?: string
@@ -1059,6 +1343,7 @@ export type Database = {
           target_column: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           config_id: string
           created_at?: string
@@ -1108,6 +1393,7 @@ export type Database = {
           webre: string
           zuawa: string
         }
+        ComputedFields: never
         Insert: {
           akont?: string
           bukrs?: string
@@ -1162,6 +1448,7 @@ export type Database = {
           source: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -1192,16 +1479,17 @@ export type Database = {
           id: string
           is_active: boolean
           name: string
-          template: Json
+          template: NonNullable<Json>
           tenant_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
           is_active?: boolean
           name?: string
-          template: Json
+          template: NonNullable<Json>
           tenant_id?: string | null
           updated_at?: string
         }
@@ -1210,11 +1498,71 @@ export type Database = {
           id?: string
           is_active?: boolean
           name?: string
-          template?: Json
+          template?: NonNullable<Json>
           tenant_id?: string | null
           updated_at?: string
         }
         Relationships: []
+      }
+      sap_vendor_master_cache: {
+        Row: {
+          bp_number: string | null
+          company_code: string | null
+          created_at: string
+          email: string | null
+          gstin: string | null
+          id: string
+          last_synced_at: string | null
+          master_data: NonNullable<Json>
+          pan: string | null
+          sap_vendor_code: string
+          source: string
+          tenant_id: string
+          updated_at: string
+          vendor_name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          bp_number?: string | null
+          company_code?: string | null
+          created_at?: string
+          email?: string | null
+          gstin?: string | null
+          id?: string
+          last_synced_at?: string | null
+          master_data?: NonNullable<Json>
+          pan?: string | null
+          sap_vendor_code: string
+          source?: string
+          tenant_id: string
+          updated_at?: string
+          vendor_name?: string | null
+        }
+        Update: {
+          bp_number?: string | null
+          company_code?: string | null
+          created_at?: string
+          email?: string | null
+          gstin?: string | null
+          id?: string
+          last_synced_at?: string | null
+          master_data?: NonNullable<Json>
+          pan?: string | null
+          sap_vendor_code?: string
+          source?: string
+          tenant_id?: string
+          updated_at?: string
+          vendor_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sap_vendor_master_cache_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       scheduled_validations: {
         Row: {
@@ -1227,6 +1575,7 @@ export type Database = {
           validation_type: string
           vendor_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1273,6 +1622,7 @@ export type Database = {
           updated_at: string
           user_email: string
         }
+        ComputedFields: never
         Insert: {
           app_password: string
           created_at?: string
@@ -1323,6 +1673,7 @@ export type Database = {
           terms_url: string | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           accent_color?: string | null
           company_name?: string | null
@@ -1376,6 +1727,7 @@ export type Database = {
           name: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string | null
@@ -1402,6 +1754,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           assigned_at?: string
           assigned_by?: string | null
@@ -1432,6 +1785,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role?: Database["public"]["Enums"]["app_role"]
@@ -1452,6 +1806,7 @@ export type Database = {
           tenant_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           id?: string
@@ -1490,6 +1845,7 @@ export type Database = {
           validation_type: string
           vendor_id: string | null
         }
+        ComputedFields: never
         Insert: {
           api_provider?: string | null
           created_at?: string
@@ -1545,6 +1901,7 @@ export type Database = {
           updated_at: string
           validation_type: string
         }
+        ComputedFields: never
         Insert: {
           api_endpoint?: string | null
           api_provider?: string | null
@@ -1596,6 +1953,7 @@ export type Database = {
           stage: string
           vendor_id: string
         }
+        ComputedFields: never
         Insert: {
           acted_at?: string
           acted_by?: string | null
@@ -1649,6 +2007,7 @@ export type Database = {
           status: string
           vendor_id: string
         }
+        ComputedFields: never
         Insert: {
           acted_at?: string | null
           acted_by?: string | null
@@ -1713,6 +2072,7 @@ export type Database = {
           uploaded_at: string
           vendor_id: string
         }
+        ComputedFields: never
         Insert: {
           document_type: string
           file_name: string
@@ -1755,6 +2115,7 @@ export type Database = {
           vendor_id: string | null
           would_recommend: boolean | null
         }
+        ComputedFields: never
         Insert: {
           comments?: string | null
           created_at?: string
@@ -1800,9 +2161,12 @@ export type Database = {
           expires_at: string
           id: string
           last_signin_sent_at: string | null
+          onboarding_type: string
           original_created_by: string | null
           phone_number: string | null
           resend_email_id: string | null
+          revalidation_approval_mode: string | null
+          sap_vendor_code: string | null
           signin_sent_count: number
           tenant_id: string | null
           token: string
@@ -1811,6 +2175,7 @@ export type Database = {
           vendor_id: string | null
           vendor_name: string | null
         }
+        ComputedFields: never
         Insert: {
           access_count?: number | null
           created_at?: string
@@ -1823,9 +2188,12 @@ export type Database = {
           expires_at: string
           id?: string
           last_signin_sent_at?: string | null
+          onboarding_type?: string
           original_created_by?: string | null
           phone_number?: string | null
           resend_email_id?: string | null
+          revalidation_approval_mode?: string | null
+          sap_vendor_code?: string | null
           signin_sent_count?: number
           tenant_id?: string | null
           token: string
@@ -1846,9 +2214,12 @@ export type Database = {
           expires_at?: string
           id?: string
           last_signin_sent_at?: string | null
+          onboarding_type?: string
           original_created_by?: string | null
           phone_number?: string | null
           resend_email_id?: string | null
+          revalidation_approval_mode?: string | null
+          sap_vendor_code?: string | null
           signin_sent_count?: number
           tenant_id?: string | null
           token?: string
@@ -1873,6 +2244,7 @@ export type Database = {
           last_seq: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           date: string
           last_seq?: number
@@ -1896,6 +2268,7 @@ export type Database = {
           validation_type: Database["public"]["Enums"]["validation_type"]
           vendor_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           details?: Json | null
@@ -1966,7 +2339,7 @@ export type Database = {
           communication_state: string | null
           created_at: string
           credit_period_expected: number | null
-          custom_field_values: Json
+          custom_field_values: NonNullable<Json>
           customer_service_designation: string | null
           customer_service_email: string | null
           customer_service_name: string | null
@@ -2131,6 +2504,7 @@ export type Database = {
           vendor_type: string
           water_supply: string | null
         }
+        ComputedFields: never
         Insert: {
           account_holder_name?: string | null
           account_holder_name_2?: string | null
@@ -2170,7 +2544,7 @@ export type Database = {
           communication_state?: string | null
           created_at?: string
           credit_period_expected?: number | null
-          custom_field_values?: Json
+          custom_field_values?: NonNullable<Json>
           customer_service_designation?: string | null
           customer_service_email?: string | null
           customer_service_name?: string | null
@@ -2374,7 +2748,7 @@ export type Database = {
           communication_state?: string | null
           created_at?: string
           credit_period_expected?: number | null
-          custom_field_values?: Json
+          custom_field_values?: NonNullable<Json>
           customer_service_designation?: string | null
           customer_service_email?: string | null
           customer_service_name?: string | null
@@ -2569,7 +2943,22 @@ export type Database = {
         Args: { _user_id: string }
         Returns: string[]
       }
-      check_my_smtp_configured: { Args: never; Returns: boolean }
+      can_access_screen: {
+        Args: { _screen_key: string; _tenant_id?: string; _user_id: string }
+        Returns: boolean
+      }
+      can_edit_existing_vendor_documents: {
+        Args: { _revalidation_id: string; _user_id: string }
+        Returns: boolean
+      }
+      can_view_existing_vendor_revalidation: {
+        Args: { _revalidation_id: string; _user_id: string }
+        Returns: boolean
+      }
+      check_my_smtp_configured: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       check_user_active: {
         Args: { _email: string }
         Returns: {
@@ -2621,7 +3010,7 @@ export type Database = {
       is_cross_tenant_reviewer: { Args: { _user_id: string }; Returns: boolean }
       is_sap_team: { Args: { _user_id: string }; Returns: boolean }
       list_smtp_configs: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           created_by: string
