@@ -104,6 +104,8 @@ Deno.serve(async (req) => {
         tenant_id: tenantId,
         buyer_user_id: auth.userId,
         sap_vendor_code: code,
+        existing_vendor_code: code,
+        existing_vendor_name: master.record.vendor_name,
         bp_number: master.record.bp_number,
         vendor_name: master.record.vendor_name,
         company_code: master.record.company_code,

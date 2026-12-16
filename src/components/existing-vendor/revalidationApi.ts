@@ -1,9 +1,11 @@
 import { supabase } from '@/integrations/supabase/client';
 
 export type DocumentType = 'pan' | 'gst' | 'msme' | 'bank';
+export type RegistrationDocumentType = 'gst_certificate' | 'gst_self_declaration' | 'pan_card' | 'msme_certificate' | 'msme_self_declaration' | 'cancelled_cheque' | 'cancelled_cheque_2' | 'financial_docs' | 'dealership_certificate' | 'registration_copy' | 'swift_iban_details';
+export type ExistingDocumentType = DocumentType | RegistrationDocumentType;
 export interface ExistingDocument {
   id?: string;
-  document_type: DocumentType;
+  document_type: ExistingDocumentType;
   file_name: string;
   file_path: string;
   file_size: number;
@@ -23,11 +25,19 @@ export interface RevalidationData {
   bank?: Record<string, string>;
   isMsmeRegistered?: boolean;
   declarationAccepted?: boolean;
+  formFormat?: string;
+  organization?: Record<string, any>;
+  statutory?: Record<string, any>;
+  customFieldValues?: Record<string, Record<string, unknown>>;
+  [key: string]: any;
 }
 export interface RevalidationRecord {
   id: string;
   status: string;
+  tenant_id?: string;
   sap_vendor_code?: string;
+  existing_vendor_code?: string | null;
+  existing_vendor_name?: string | null;
   bp_number?: string;
   vendor_name?: string;
   company_name?: string;
@@ -102,7 +112,7 @@ export function claimRevalidationInvitation(token: string): Promise<void> {
   return promise;
 }
 
-export async function persistDocument(token: string, revalidationId: string, type: DocumentType, file: File): Promise<ExistingDocument> {
+export async function persistDocument(token: string, revalidationId: string, type: ExistingDocumentType, file: File): Promise<ExistingDocument> {
   const safeName = file.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]/g, '_').replace(/^\.+/, '').slice(-120) || 'document';
   const path = `${revalidationId}/${type}/${crypto.randomUUID()}-${safeName}`;
   const bucket = supabase.storage.from('existing-vendor-documents');

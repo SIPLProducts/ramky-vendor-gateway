@@ -2,13 +2,13 @@ export const RECONCILIATION_FIELDS = ["legal_name", "trade_name", "pan", "gstin"
 export type ReconciliationField = typeof RECONCILIATION_FIELDS[number];
 
 const PATHS: Record<ReconciliationField, string[][]> = {
-  legal_name: [["legal_name"], ["legalName"], ["name"], ["gst", "name"], ["gst", "legalName"], ["pan", "name"], ["pan", "holderName"]],
-  trade_name: [["trade_name"], ["tradeName"], ["gst", "trade_name"], ["gst", "tradeName"]],
-  pan: [["pan"], ["pan", "number"], ["pan", "pan"]],
-  gstin: [["gstin"], ["gst", "gstin"]],
-  msme_number: [["msme_number"], ["udyamNumber"], ["msme", "msme"], ["msme", "udyamNumber"]],
-  account_number: [["account_number"], ["accountNumber"], ["bank", "account"], ["bank", "accountNumber"]],
-  ifsc_code: [["ifsc_code"], ["ifsc"], ["bank", "ifsc"]],
+  legal_name: [["legal_name"], ["legalName"], ["name"], ["organization", "legalName"], ["international", "company", "companyName"], ["gst", "name"], ["gst", "legalName"], ["pan", "name"], ["pan", "holderName"]],
+  trade_name: [["trade_name"], ["tradeName"], ["organization", "tradeName"], ["gst", "trade_name"], ["gst", "tradeName"]],
+  pan: [["pan"], ["statutory", "pan"], ["pan", "number"], ["pan", "pan"]],
+  gstin: [["gstin"], ["statutory", "gstin"], ["gst", "gstin"]],
+  msme_number: [["msme_number"], ["statutory", "msmeNumber"], ["udyamNumber"], ["msme", "msme"], ["msme", "udyamNumber"]],
+  account_number: [["account_number"], ["accountNumber"], ["bank", "accountNumber"], ["international", "bank", "accountNumber"], ["bank", "account"]],
+  ifsc_code: [["ifsc_code"], ["ifsc"], ["bank", "ifscCode"], ["international", "bank", "swiftCode"], ["bank", "ifsc"]],
 };
 
 export function normalizedValue(source: any, field: ReconciliationField): string {

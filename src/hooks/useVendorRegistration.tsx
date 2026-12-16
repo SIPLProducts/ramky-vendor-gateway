@@ -4,6 +4,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { VendorFormData, ValidationResult, VendorStatus } from '@/types/vendor';
 import { normalizeRegisteredState } from '../../supabase/functions/_shared/sap-registered-address';
+import { manageRevalidation, persistDocument, type RevalidationResponse } from '@/components/existing-vendor/revalidationApi';
+import { existingVendorFormData, existingVendorKycResults, serializeExistingVendorForm } from '@/lib/existingVendorRegistration';
 
 /** Form data plus the admin-defined custom tab values (persisted to vendors.custom_field_values). */
 type VendorFormDataWithCustom = VendorFormData & { customFieldValues?: Record<string, Record<string, unknown>> };
@@ -24,6 +26,10 @@ interface UseVendorRegistrationOptions {
    * accidentally reusing an old vendor row for a brand-new submission.
    */
   isOnBehalfMode?: boolean;
+  registrationMode?: 'new' | 'existing';
+  existingRevalidation?: RevalidationResponse | null;
+  existingAccessToken?: string;
+  onExistingRevalidationChange?: (response: RevalidationResponse) => void;
 }
 
 // Statuses that allow editing
@@ -127,6 +133,7 @@ const writeVendorWithPanFallback = async (
 
 export function useVendorRegistration(options?: UseVendorRegistrationOptions) {
   const { toast } = useToast();
+  const isExistingMode = options?.registrationMode === 'existing';
   const [vendorId, setVendorId] = useState<string | null>(null);
   const [vendorStatus, setVendorStatus] = useState<VendorStatus | null>(null);
   const [authUserId, setAuthUserId] = useState<string | null>(null);
@@ -185,13 +192,13 @@ export function useVendorRegistration(options?: UseVendorRegistrationOptions) {
       const row = Array.isArray(data) ? data[0] : data;
       return row ?? null;
     },
-    enabled: !!options?.invitationToken,
+    enabled: !isExistingMode && !!options?.invitationToken,
   });
 
   // Fetch existing vendor data for the current user
-  const { data: existingVendor, isLoading: isLoadingVendor, refetch: refetchVendor } = useQuery({
+  const { data: loadedVendor, isLoading: isLoadingNewVendor, refetch: refetchVendor } = useQuery({
     queryKey: ['existing-vendor', authUserId, options?.onBehalfInvitationId || (options?.isOnBehalfMode ? 'on-behalf-pending' : 'self')],
-    enabled: !!authUserId || !!options?.onBehalfInvitationId,
+    enabled: !isExistingMode && (!!authUserId || !!options?.onBehalfInvitationId),
     queryFn: async () => {
       const userId = authUserId || (await supabase.auth.getUser()).data.user?.id || null;
       if (!userId && !options?.onBehalfInvitationId) return null;
@@ -282,6 +289,18 @@ export function useVendorRegistration(options?: UseVendorRegistrationOptions) {
       return data;
     },
   });
+
+  const existingVendor = isExistingMode
+    ? (options?.existingRevalidation?.revalidation ?? null)
+    : (loadedVendor ?? null);
+  const isLoadingVendor = isExistingMode ? false : isLoadingNewVendor;
+
+  useEffect(() => {
+    if (!isExistingMode || !options?.existingRevalidation?.revalidation?.id) return;
+    const record = options.existingRevalidation.revalidation;
+    setVendorId(record.id);
+    setVendorStatus(['invited', 'draft', 'clarification_pending'].includes(record.status) ? 'draft' : 'submitted');
+  }, [isExistingMode, options?.existingRevalidation]);
 
   // Check if vendor can edit their registration
   const canEdit = vendorStatus ? EDITABLE_STATUSES.includes(vendorStatus) : true;
@@ -497,7 +516,9 @@ export function useVendorRegistration(options?: UseVendorRegistrationOptions) {
 
         // Backend uploads first, saves metadata, then removes the previous
         // object so vendor_documents always points to an existing file.
-        const result = await uploadDocument(doc.file, vendorIdForUpload, doc.type);
+        const result = isExistingMode
+          ? await persistDocument(options?.existingAccessToken || '', vendorIdForUpload, doc.type, doc.file)
+          : await uploadDocument(doc.file, vendorIdForUpload, doc.type);
         if (!result) continue;
 
         uploadedFilesRef.current.add(doc.file);
@@ -774,6 +795,9 @@ export function useVendorRegistration(options?: UseVendorRegistrationOptions) {
 
   // Convert database vendor to form data - memoized to prevent infinite loops
   const existingFormData = useMemo<VendorFormData | null>(() => {
+    if (isExistingMode) {
+      return options?.existingRevalidation ? existingVendorFormData(options.existingRevalidation) : null;
+    }
     if (!existingVendor) return null;
     const vendor = existingVendor as VendorRecord;
     const docsByType = new Map<string, any>();
@@ -994,11 +1018,27 @@ export function useVendorRegistration(options?: UseVendorRegistrationOptions) {
         classification: (vendor as any).international_data?.classification || { materialGroupVendor: [], vendorCategory: [], vendorLocation: [], identificationSource: [] },
       } : undefined,
     };
-  }, [existingVendor]);
+  }, [existingVendor, isExistingMode, options?.existingRevalidation]);
 
   // Create or update vendor
   const saveVendorMutation = useMutation({
     mutationFn: async (formData: VendorFormDataWithCustom) => {
+      if (isExistingMode) {
+        const accessToken = options?.existingAccessToken;
+        const revalidationId = options?.existingRevalidation?.revalidation?.id;
+        if (!accessToken || !revalidationId) throw new Error('The existing-vendor revalidation could not be loaded.');
+        const data = serializeExistingVendorForm(formData);
+        const kycResults = existingVendorKycResults(formData);
+        const submitComments = String((formData as any).vendorSubmitComments ?? '').trim();
+        await manageRevalidation(accessToken, 'save', { data, kycResults, submitComments });
+        await uploadAllDocuments(formData, revalidationId, new Set<KycSection>(formData.kycClearSections || []));
+        const refreshed = await manageRevalidation(accessToken, 'get') as RevalidationResponse;
+        options?.onExistingRevalidationChange?.(refreshed);
+        setVendorId(revalidationId);
+        setVendorStatus('draft');
+        return refreshed.revalidation;
+      }
+
       // Resolve the auth user with server-side validation. getSession() only
       // returns the locally cached JWT — if that JWT's `sub` points to a user
       // that was deleted/recreated server-side, inserting with it will violate
@@ -1160,7 +1200,7 @@ export function useVendorRegistration(options?: UseVendorRegistrationOptions) {
           updatePayload,
           (nextPayload) => supabase
             .from('vendors')
-            .update(nextPayload)
+            .update(nextPayload as any)
             .eq('id', vendorId)
             .select()
             .maybeSingle()
@@ -1308,7 +1348,7 @@ export function useVendorRegistration(options?: UseVendorRegistrationOptions) {
           if (Object.keys(inviteUpdate).length > 0) {
             await supabase
               .from('vendor_invitations')
-              .update(inviteUpdate)
+              .update(inviteUpdate as any)
               .eq('id', options.onBehalfInvitationId);
           }
         } catch (e) {
@@ -1376,6 +1416,22 @@ export function useVendorRegistration(options?: UseVendorRegistrationOptions) {
   // Submit vendor for validation
   const submitVendorMutation = useMutation({
     mutationFn: async (formData: VendorFormDataWithCustom) => {
+      if (isExistingMode) {
+        const accessToken = options?.existingAccessToken;
+        if (!accessToken) throw new Error('The existing-vendor invitation could not be loaded.');
+        await saveVendorMutation.mutateAsync(formData);
+        const response = await manageRevalidation(accessToken, 'submit', {
+          data: serializeExistingVendorForm(formData),
+          kycResults: existingVendorKycResults(formData),
+          submitComments: String((formData as any).vendorSubmitComments ?? '').trim(),
+          declarationAccepted: formData.declaration.selfDeclared && formData.declaration.termsAccepted,
+        });
+        const refreshed = await manageRevalidation(accessToken, 'get') as RevalidationResponse;
+        options?.onExistingRevalidationChange?.(refreshed);
+        setVendorStatus('submitted');
+        return { ...response.revalidation, status: 'submitted', _existingRevalidation: true };
+      }
+
       const vendor = await saveVendorMutation.mutateAsync(formData);
 
       // Set verification statuses directly in the vendors table
@@ -1413,7 +1469,7 @@ export function useVendorRegistration(options?: UseVendorRegistrationOptions) {
       }
       const { error: updateError } = await supabase
         .from('vendors')
-        .update(submitUpdate)
+        .update(submitUpdate as any)
         .eq('id', vendor.id);
 
       if (updateError) throw updateError;
@@ -1585,6 +1641,7 @@ export function useVendorRegistration(options?: UseVendorRegistrationOptions) {
   // Resubmit vendor after editing
   const resubmitVendorMutation = useMutation({
     mutationFn: async (formData: VendorFormDataWithCustom) => {
+      if (isExistingMode) return await submitVendorMutation.mutateAsync(formData);
       if (!vendorId) throw new Error('No vendor to resubmit');
       if (!canEdit) throw new Error('Vendor cannot be edited in current status');
 
@@ -1622,7 +1679,7 @@ export function useVendorRegistration(options?: UseVendorRegistrationOptions) {
         vendorData,
         (nextPayload) => supabase
           .from('vendors')
-          .update(nextPayload)
+          .update(nextPayload as any)
           .eq('id', vendorId)
           .select()
           .maybeSingle()

@@ -978,7 +978,7 @@ export function DocumentVerificationStep({
             };
             if (comprehensive.status != null) panPatch.pan_status = comprehensive.status;
             panPatch.pan_aadhaar_linked = aadhaarLinked;
-            const { error } = await supabase.from('vendors').update(panPatch).eq('id', vendorId);
+            const { error } = await supabase.from('vendors').update(panPatch as any).eq('id', vendorId);
             if (error) throw error;
           } catch (e) {
             console.warn('[PAN Comprehensive] persist failed', e);
@@ -1010,7 +1010,7 @@ export function DocumentVerificationStep({
           };
           if (comprehensive.status != null) panPatch.pan_status = comprehensive.status;
           panPatch.pan_aadhaar_linked = aadhaarLinked;
-          const { error } = await supabase.from('vendors').update(panPatch).eq('id', vendorId);
+          const { error } = await supabase.from('vendors').update(panPatch as any).eq('id', vendorId);
           if (error) throw error;
         } catch (e) {
           console.warn('[PAN Comprehensive] persist failed', e);

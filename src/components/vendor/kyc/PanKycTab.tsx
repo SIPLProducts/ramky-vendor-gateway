@@ -181,7 +181,7 @@ export function PanKycTab(props: PanKycTabProps) {
             dbPatch.pan_aadhaar_linked = aadhaarLinked;
             supabase
               .from('vendors')
-              .update(dbPatch)
+              .update(dbPatch as any)
               .eq('id', props.vendorId)
               .then(({ error }) => {
                 if (error) console.warn('[PanKycTab] persist pan_aadhaar_linked failed', error);
@@ -374,7 +374,7 @@ export function PanKycTab(props: PanKycTabProps) {
             };
             if (rawStatus != null) dbPatch.pan_status = rawStatus;
             dbPatch.pan_aadhaar_linked = aadhaarLinkedVal;
-            supabase.from('vendors').update(dbPatch).eq('id', props.vendorId)
+            supabase.from('vendors').update(dbPatch as any).eq('id', props.vendorId)
               .then(({ error }) => { if (error) console.warn('[PanKycTab] persist failed', error); });
           }
 

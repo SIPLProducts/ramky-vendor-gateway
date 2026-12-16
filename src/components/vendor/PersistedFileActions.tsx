@@ -1,8 +1,14 @@
-import { useState } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { Eye, Download, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+
+const DocumentStorageBucketContext = createContext('vendor-documents');
+
+export function DocumentStorageBucketProvider({ bucket, children }: { bucket: string; children: ReactNode }) {
+  return <DocumentStorageBucketContext.Provider value={bucket}>{children}</DocumentStorageBucketContext.Provider>;
+}
 
 interface PersistedFileActionsProps {
   filePath?: string | null;
@@ -21,17 +27,19 @@ interface PersistedFileActionsProps {
 export function PersistedFileActions({
   filePath,
   fileName,
-  bucket = 'vendor-documents',
+  bucket,
   className,
 }: PersistedFileActionsProps) {
   const { toast } = useToast();
+  const contextBucket = useContext(DocumentStorageBucketContext);
+  const resolvedBucket = bucket || contextBucket;
   const [busy, setBusy] = useState<'view' | 'download' | null>(null);
 
   if (!filePath) return null;
 
   const getSignedUrl = async () => {
     const { data, error } = await supabase.storage
-      .from(bucket)
+      .from(resolvedBucket)
       .createSignedUrl(filePath, 300);
     if (error || !data?.signedUrl) {
       throw new Error(error?.message || 'Failed to generate link');
@@ -45,7 +53,7 @@ export function PersistedFileActions({
     try {
       // Download to a same-origin blob: URL so Microsoft Edge / SmartScreen
       // doesn't block the opened PDF from a foreign Storage origin.
-      const { data, error } = await supabase.storage.from(bucket).download(filePath);
+      const { data, error } = await supabase.storage.from(resolvedBucket).download(filePath);
       if (error || !data) throw new Error(error?.message || 'Failed to open file');
       const blobUrl = URL.createObjectURL(data);
       window.open(blobUrl, '_blank', 'noopener,noreferrer');

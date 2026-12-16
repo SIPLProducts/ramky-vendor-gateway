@@ -1,13 +1,14 @@
 import { requireAuthenticatedUser, authErrorResponse } from "../_shared/auth.ts";
 import { corsHeaders, json, adminClient, existingCallerClient, revalidationForVendorToken, revalidationForBuyer, seedExistingVendorApproval, addExistingVendorEvent } from "../_shared/existing-vendor.ts";
+import {
+  EXISTING_DOCUMENT_TYPES,
+  assertRegistrationClarificationScope,
+  documentClarificationSection,
+  existingIdentityFields,
+  existingSubmissionError,
+} from "../_shared/existing-vendor-registration.ts";
 
 const editableStatuses = new Set(["invited", "draft", "clarification_pending"]);
-const documentTypes = new Set(["pan", "gst", "msme", "bank"]);
-
-function passed(results: any, key: string): boolean {
-  const value = results?.[key];
-  return value === true || value?.verified === true || value?.status === "passed" || value?.status === "verified" || value?.verificationStatus === "passed";
-}
 
 const clarificationSections: Record<string, string[]> = {
   pan: ["pan", "legal_name"], gst: ["gst", "gstin", "legal_name", "trade_name"],
@@ -17,16 +18,6 @@ function sectionAllowed(revalidation: any, section: string): boolean {
   if (revalidation.status !== "clarification_pending") return true;
   const fields = revalidation.clarification_fields || [];
   return fields.includes(section) || (clarificationSections[section] || []).some((field) => fields.includes(field));
-}
-function assertClarificationScope(revalidation: any, nextData: any): void {
-  if (revalidation.status !== "clarification_pending") return;
-  const previous = revalidation.vendor_submitted_data || {};
-  for (const section of ["pan", "gst", "msme", "bank"]) {
-    if (!sectionAllowed(revalidation, section) && JSON.stringify(previous[section] ?? {}) !== JSON.stringify(nextData?.[section] ?? {})) {
-      throw new Error(`The ${section.toUpperCase()} section was not reopened for clarification.`);
-    }
-  }
-  if (!sectionAllowed(revalidation, "msme") && previous.isMsmeRegistered !== nextData?.isMsmeRegistered) throw new Error("The MSME declaration was not reopened for clarification.");
 }
 
 Deno.serve(async (req) => {
@@ -56,10 +47,11 @@ Deno.serve(async (req) => {
       const data = body.data && typeof body.data === "object" && !Array.isArray(body.data) ? body.data : {};
       const results = body.kycResults && typeof body.kycResults === "object" && !Array.isArray(body.kycResults) ? body.kycResults : {};
       if (JSON.stringify(data).length > 500000 || JSON.stringify(results).length > 1000000) return json({ error: "Draft data is too large." }, 413);
-      assertClarificationScope(revalidation, data);
+      assertRegistrationClarificationScope(revalidation, data);
       const nextStatus = revalidation.status === "invited" ? "draft" : revalidation.status;
       const { data: updated, error } = await admin.from("existing_vendor_revalidations").update({
         ...(!onBehalfOf ? { vendor_user_id: auth.userId } : {}),
+        ...existingIdentityFields(revalidation),
         vendor_submitted_data: data,
         kyc_api_results: results,
         submit_comments: String(body.submitComments || "") || null,
@@ -77,10 +69,10 @@ Deno.serve(async (req) => {
       const type = String(doc.document_type || "");
       const filePath = String(doc.file_path || "");
       const fileName = String(doc.file_name || "");
-      if (!documentTypes.has(type) || !fileName || !filePath.startsWith(`${revalidation.id}/${type}/`) || filePath.includes("..")) {
+      if (!EXISTING_DOCUMENT_TYPES.has(type) || !fileName || !filePath.startsWith(`${revalidation.id}/${type}/`) || filePath.includes("..")) {
         return json({ error: "Invalid existing-vendor document metadata." }, 400);
       }
-      if (!sectionAllowed(revalidation, type)) return json({ error: `The ${type.toUpperCase()} document was not reopened for clarification.` }, 403);
+      if (!sectionAllowed(revalidation, documentClarificationSection(type))) return json({ error: `The ${type.replaceAll("_", " ")} document was not reopened for clarification.` }, 403);
       const { data: saved, error } = await admin.from("existing_vendor_documents").insert({
         revalidation_id: revalidation.id,
         document_type: type,
@@ -104,14 +96,12 @@ Deno.serve(async (req) => {
     if (action === "submit") {
       const data = body.data && typeof body.data === "object" && !Array.isArray(body.data) ? body.data : revalidation.vendor_submitted_data;
       const results = body.kycResults && typeof body.kycResults === "object" && !Array.isArray(body.kycResults) ? body.kycResults : revalidation.kyc_api_results;
-      assertClarificationScope(revalidation, data);
-      if (!passed(results, "pan") || !passed(results, "gst") || !passed(results, "bank")) return json({ error: "PAN, GST and Bank verification must pass before submission." }, 409);
-      const msmeDeclared = data?.msme?.registered === false || data?.isMsmeRegistered === false;
-      if (!passed(results, "msme") && !msmeDeclared) return json({ error: "Verify MSME/Udyam or declare Not Registered before submission." }, 409);
-      if (data?.declarationAccepted !== true && body.declarationAccepted !== true) return json({ error: "Please accept the declaration before submission." }, 409);
-      const { count: documentCount, error: documentError } = await admin.from("existing_vendor_documents").select("id", { count: "exact", head: true }).eq("revalidation_id", revalidation.id).eq("is_current", true).in("document_type", ["pan", "gst", "bank"]);
+      assertRegistrationClarificationScope(revalidation, data);
+      const { data: documentRows, error: documentError } = await admin.from("existing_vendor_documents").select("document_type").eq("revalidation_id", revalidation.id).eq("is_current", true);
       if (documentError) throw new Error(documentError.message);
-      if ((documentCount || 0) < 3) return json({ error: "Current PAN, GST and Bank documents are required before submission." }, 409);
+      const documents = new Set((documentRows || []).map((document: any) => String(document.document_type)));
+      const submissionError = existingSubmissionError(data, results, body, documents);
+      if (submissionError) return json({ error: submissionError }, 409);
 
       let status = "reconciliation_pending";
       let stage: string | null = null;
@@ -122,6 +112,7 @@ Deno.serve(async (req) => {
       }
       const { data: updated, error } = await admin.from("existing_vendor_revalidations").update({
         ...(!onBehalfOf ? { vendor_user_id: auth.userId } : {}),
+        ...existingIdentityFields(revalidation),
         vendor_submitted_data: data,
         kyc_api_results: results,
         submit_comments: String(body.submitComments || "") || null,
@@ -134,7 +125,7 @@ Deno.serve(async (req) => {
       }).eq("id", revalidation.id).select("*").single();
       if (error) throw new Error(error.message);
       await admin.from("vendor_invitations").update({ used_at: new Date().toISOString(), ...(!onBehalfOf ? { user_id: auth.userId } : {}) }).eq("id", invitation.id);
-      await addExistingVendorEvent(admin, revalidation.id, "submitted", auth.userId, { fromStatus: revalidation.status, toStatus: status, stage, comments: String(body.submitComments || "") || null, details: { approval_mode: revalidation.approval_mode } });
+      await addExistingVendorEvent(admin, revalidation.id, "submitted", auth.userId, { fromStatus: revalidation.status, toStatus: status, stage, comments: String(body.submitComments || "") || null, details: { approval_mode: revalidation.approval_mode, registration_form: data.formFormat || "legacy_kyc" } });
       return json({ success: true, revalidation: updated });
     }
     return json({ error: "Unsupported action." }, 400);

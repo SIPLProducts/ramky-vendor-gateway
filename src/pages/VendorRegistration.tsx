@@ -14,6 +14,7 @@ import { DynamicStep } from '@/components/vendor/DynamicStep';
 import { useDynamicFormSchema } from '@/hooks/useDynamicFormSchema';
 import { RegistrationStatus } from '@/components/vendor/RegistrationStatusTracker';
 import { VendorFormData, OrganizationDetails, AddressDetails, ContactDetails, StatutoryDetails, BankDetails, FinancialDetails, InfrastructureDetails, QHSEDetails, VendorOriginType, InternationalData, InternationalDocuments, InternationalCompanyDetails, InternationalBankDetails, InternationalClassification, EMPTY_INTERNATIONAL_DATA } from '@/types/vendor';
+import { initialFormData, EMPTY_DOMESTIC_SLICES } from '@/lib/vendorRegistrationDefaults';
 import { VendorTypeSelector } from '@/components/vendor/steps/international/VendorTypeSelector';
 import { IntlDocumentsStep } from '@/components/vendor/steps/international/IntlDocumentsStep';
 import { IntlCompanyDetailsStep } from '@/components/vendor/steps/international/IntlCompanyDetailsStep';
@@ -39,6 +40,10 @@ import { useTenantContext } from '@/hooks/useTenantContext';
 import { useAuth } from '@/hooks/useAuth';
 import { safeUUID } from '@/lib/uuid';
 import { normalizeRegisteredState } from '../../supabase/functions/_shared/sap-registered-address';
+import type { RevalidationResponse } from '@/components/existing-vendor/revalidationApi';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { DocumentStorageBucketProvider } from '@/components/vendor/PersistedFileActions';
 
 
 // 6-step built-in registration flow — Step 1 is the OCR + verification gate.
@@ -62,24 +67,6 @@ const internationalSteps = [
   { id: 3, title: 'Company Bank Details', description: 'Account, SWIFT, IBAN (optional)', icon: Landmark },
   { id: 4, title: 'Classification', description: 'Material group, category & source', icon: Award },
 ];
-
-const EMPTY_DOMESTIC_SLICES = {
-  organization: { buyerCompanyId: '', legalName: '', tradeName: '', industryType: '', organizationType: '', ownershipType: '', productCategories: [], productCategoriesOther: '', state: '', materialGroupVendor: [], vendorCategory: [], vendorLocation: [], identificationSource: [] } as OrganizationDetails,
-  address: { registeredAddress: '', registeredAddressLine2: '', registeredAddressLine3: '', registeredAddressLine4: '', registeredCity: '', registeredState: '', registeredPincode: '', registeredPhone: '', registeredFax: '', registeredWebsite: '', registeredEmail: '', registeredContact1: '', registeredContact2: '', registeredEmail2: '', sameAsRegistered: true, manufacturingAddress: '', manufacturingAddressLine2: '', manufacturingAddressLine3: '', manufacturingAddressLine4: '', manufacturingCity: '', manufacturingState: '', manufacturingPincode: '', manufacturingPhone: '', manufacturingFax: '', manufacturingEmail: '', branchName: '', branchAddress: '', branchAddressLine2: '', branchAddressLine3: '', branchAddressLine4: '', branchCity: '', branchState: '', branchPincode: '', branchCountry: 'India', branchWebsite: '', branchEmail: '', branchContactName: '', branchContactDesignation: '', branchContactEmail: '', branchContactPhone: '', branchContactFax: '' } as AddressDetails,
-  contact: { ceoName: '', ceoDesignation: '', ceoPhone: '', ceoEmail: '', ceoPhone2: '', ceoEmail2: '', marketingName: '', marketingDesignation: '', marketingPhone: '', marketingEmail: '', productionName: '', productionDesignation: '', productionPhone: '', productionEmail: '', customerServiceName: '', customerServiceDesignation: '', customerServicePhone: '', customerServiceEmail: '' } as ContactDetails,
-  statutory: { firmRegistrationNo: '', pan: '', panHolderName: null, panStatus: null, panAadhaarLinked: null, panComprehensiveVerifiedAt: null, pfNumber: '', esiNumber: '', isGstRegistered: true, gstin: '', gstDeclarationReason: '', gstSelfDeclarationFile: null, gstConstitutionOfBusiness: '', gstPrincipalPlaceOfBusiness: '', gstAdditionalPlaces: [], gstRegistrationDate: '', gstStatus: '', gstTaxpayerType: '', gstBusinessNature: [], gstJurisdictionCentre: '', gstJurisdictionState: '', isMsmeRegistered: false, msmeNumber: '', msmeCategory: '', msmeDeclarationReason: '', msmeSelfDeclarationFile: null, labourPermitNo: '', iecNo: '', swiftIbanCode: '', entityType: '', memberships: [], enlistments: [], certifications: [], operationalNetwork: '', gstCertificateFile: null, panCardFile: null, msmeCertificateFile: null, iecCertificateFile: null, swiftIbanProofFile: null } as StatutoryDetails,
-  bank: { bankName: '', branchName: '', accountNumber: '', confirmAccountNumber: '', accountType: 'current' as const, accountTypeOther: '', ifscCode: '', micrCode: '', bankAddress: '', cancelledChequeFile: null } as BankDetails,
-  financial: { turnoverYear1: '', turnoverYear2: '', turnoverYear3: '', majorCustomer1: '', majorCustomer2: '', majorCustomer3: '', authorizedDistributorName: '', authorizedDistributorAddress: '', dealershipCertificateFile: null, financialDocsFile: null } as FinancialDetails,
-  infrastructure: { rawMaterialsUsed: '', machineryAvailability: '', equipmentAvailability: '', powerSupply: '', waterSupply: '', dgCapacity: '', productionCapacity: '', storeCapacity: '', supplyCapacity: '', manpower: '', inspectionTesting: '', nearestRailway: '', nearestBusStation: '', nearestAirport: '', nearestPort: '', productTypes: [], productTypesOther: '', productionFacilities: [], leadTimeRequired: '' } as InfrastructureDetails,
-  qhse: { qualityIssues: '', healthIssues: '', environmentalIssues: '', safetyIssues: '' } as QHSEDetails,
-};
-
-const initialFormData: VendorFormData = {
-  vendorType: 'domestic',
-  ...EMPTY_DOMESTIC_SLICES,
-  international: EMPTY_INTERNATIONAL_DATA,
-  declaration: { selfDeclared: false, termsAccepted: false },
-};
 
 // Mandatory-field completeness for domestic steps.
 // Kept in sync with each step's zod schema (mandatory subset only).
@@ -141,7 +128,25 @@ function isDomesticStepComplete(
   }
 }
 
-export default function VendorRegistration() {
+interface VendorRegistrationProps {
+  registrationMode?: 'new' | 'existing';
+  existingRevalidation?: RevalidationResponse | null;
+  existingAccessToken?: string;
+  onExistingRevalidationChange?: (response: RevalidationResponse) => void;
+}
+
+export default function VendorRegistration({
+  registrationMode = 'new',
+  existingRevalidation = null,
+  existingAccessToken = '',
+  onExistingRevalidationChange,
+}: VendorRegistrationProps) {
+  const isExistingMode = registrationMode === 'existing';
+  const existingRecord = existingRevalidation?.revalidation ?? null;
+  const existingInvitation = existingRevalidation?.invitation ?? null;
+  const isExistingOnBehalf = isExistingMode && existingInvitation?.created_on_behalf === true;
+  const existingVendorCode = existingRecord?.existing_vendor_code || existingRecord?.sap_vendor_code || existingInvitation?.sap_vendor_code || '';
+  const existingVendorName = existingRecord?.existing_vendor_name || existingRecord?.vendor_name || existingInvitation?.vendor_name || '';
   const [currentStep, setCurrentStep] = useState(1);
   const [submitCommentOpen, setSubmitCommentOpen] = useState(false);
   const [submitComment, setSubmitComment] = useState('');
@@ -210,6 +215,7 @@ export default function VendorRegistration() {
   // real name/email/phone are captured inside the form and synced back to the
   // invitation row on first save (see useVendorRegistration).
   useEffect(() => {
+    if (isExistingMode) return;
     if (onBehalfBootstrapStartedRef.current) return;
     if (searchParams.get('onBehalf') !== '1') return;
     if (searchParams.get('onBehalfOf')) return;
@@ -306,7 +312,7 @@ export default function VendorRegistration() {
   // first ?onBehalf=1 visit, after which the URL becomes ?onBehalfOf=<id>.
   const { data: onBehalfInvitation } = useQuery({
     queryKey: ['on-behalf-invitation', onBehalfInvitationId],
-    enabled: !!onBehalfInvitationId && isOnBehalfMode,
+    enabled: !isExistingMode && !!onBehalfInvitationId && isOnBehalfMode,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('vendor_invitations')
@@ -321,6 +327,7 @@ export default function VendorRegistration() {
   // Seed buyerCompanyId from the invitation once it loads, so the Buyer Company
   // display on the international Company Details step is populated on refresh.
   useEffect(() => {
+    if (isExistingMode) return;
     const invTenantId = (onBehalfInvitation as { tenant_id?: string } | null)?.tenant_id;
     if (!invTenantId) return;
     setFormData((prev) =>
@@ -334,6 +341,10 @@ export default function VendorRegistration() {
     invitationToken: invitationToken || undefined,
     onBehalfInvitationId: onBehalfInvitationId || undefined,
     isOnBehalfMode,
+    registrationMode,
+    existingRevalidation,
+    existingAccessToken,
+    onExistingRevalidationChange,
   });
 
   // Custom field values keyed by step_key -> field_name -> value
@@ -341,7 +352,8 @@ export default function VendorRegistration() {
 
   // Pull dynamic schema for this vendor's tenant (admin-defined extra tabs)
   const tenantId =
-    (existingVendor as { tenant_id?: string } | null)?.tenant_id
+    existingRecord?.tenant_id
+    || (existingVendor as { tenant_id?: string } | null)?.tenant_id
     || formData.organization.buyerCompanyId
     || (onBehalfInvitation as { tenant_id?: string } | null)?.tenant_id
     || null;
@@ -370,9 +382,10 @@ export default function VendorRegistration() {
 
   // Hydrate custom values from existing vendor on load
   useEffect(() => {
-    const v = existingVendor as { custom_field_values?: Record<string, Record<string, unknown>>; tenant_id?: string } | null;
-    if (v?.custom_field_values && Object.keys(v.custom_field_values).length > 0) {
-      setCustomFieldValues(v.custom_field_values);
+    const v = existingVendor as { custom_field_values?: Record<string, Record<string, unknown>>; tenant_id?: string; vendor_submitted_data?: { customFieldValues?: Record<string, Record<string, unknown>> } } | null;
+    const savedCustomValues = isExistingMode ? v?.vendor_submitted_data?.customFieldValues : v?.custom_field_values;
+    if (savedCustomValues && Object.keys(savedCustomValues).length > 0) {
+      setCustomFieldValues(savedCustomValues);
     }
     // Seed Buyer Company from the existing draft so it never appears empty when
     // the vendor reopens the invitation link.
@@ -416,7 +429,7 @@ export default function VendorRegistration() {
           variant: 'destructive',
         });
         if (tokenParam) {
-          navigate(`/vendor/invite?token=${tokenParam}`);
+          navigate(isExistingMode ? `/revalidate-vendor?token=${tokenParam}` : `/vendor/invite?token=${tokenParam}`);
         } else {
           navigate('/auth');
         }
@@ -430,6 +443,13 @@ export default function VendorRegistration() {
   // Validate token on mount and check authentication
   useEffect(() => {
     const validateToken = async () => {
+      if (isExistingMode) {
+        setInvitationEmail(String(existingInvitation?.email || ''));
+        setIsTokenMode(!isExistingOnBehalf);
+        setIsValidatingToken(false);
+        return;
+      }
+
       const onBehalfId = searchParams.get('onBehalfOf');
       const token = searchParams.get('token');
 
@@ -963,7 +983,7 @@ export default function VendorRegistration() {
 
 
   useEffect(() => {
-    if (!vendorId) return;
+    if (!vendorId || isExistingMode) return;
     const channel = supabase.channel(`vendor-status-${vendorId}`).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'vendors', filter: `id=eq.${vendorId}` }, (payload) => {
       setVendorStatusState(payload.new.status as RegistrationStatus);
     }).subscribe();
@@ -1383,7 +1403,7 @@ export default function VendorRegistration() {
     setResetNonce((n) => n + 1);
 
     if (vendorId) {
-      await purgeVendorArtifacts(vendorId);
+      if (!isExistingMode) await purgeVendorArtifacts(vendorId);
       // Persist cleared payload so the draft row matches the UI
       try {
         await saveVendor(cleared);
@@ -1480,7 +1500,7 @@ export default function VendorRegistration() {
       return;
     }
     toast({ title: 'Registration Cancelled' });
-    navigate('/');
+    navigate(isExistingOnBehalf ? '/admin/invitations?process=existing' : '/');
   };
 
   const openSubmitComment = () => setSubmitCommentOpen(true);
@@ -1511,7 +1531,7 @@ export default function VendorRegistration() {
       setSubmittedReferenceNumber((vendor as any)?.reference_number ?? null);
 
       // Mark invitation as used via SECURITY DEFINER RPC (RLS-safe)
-      if (invitationToken) {
+      if (invitationToken && !isExistingMode) {
         const { error: claimErr } = await supabase.rpc('claim_invitation', {
           _token: invitationToken,
           _vendor_id: vendor.id,
@@ -1524,8 +1544,8 @@ export default function VendorRegistration() {
       const notify = (vendor as any)?._notify ?? null;
       const inviter = notify?.inviter ?? null;
       const vendorIdentity = notify?.vendorIdentity ?? null;
-      const notifyOk = !!notify && notify?.success !== false;
-      const errorMessage = notify?.error ?? (notify?.skipped ? `Notification skipped: ${notify.skipped}` : null);
+      const notifyOk = isExistingMode ? true : !!notify && notify?.success !== false;
+      const errorMessage = isExistingMode ? null : notify?.error ?? (notify?.skipped ? `Notification skipped: ${notify.skipped}` : null);
 
       // Defer success-screen transition until the user closes the dialog,
       // so the popup is shown before the form is replaced.
@@ -1537,7 +1557,11 @@ export default function VendorRegistration() {
         open: true,
         inviter,
         status: notifyOk ? 'success' : 'failure',
-        vendorIdentity,
+        vendorIdentity: isExistingMode ? {
+          vendorName: existingVendorName,
+          vendorEmail: existingInvitation?.email,
+          vendorRef: existingVendorCode,
+        } : vendorIdentity,
         errorMessage,
       });
     } catch (error) {
@@ -1592,7 +1616,7 @@ export default function VendorRegistration() {
       case 1:
         return null; // rendered persistently outside renderStep
       case 2:
-        return <OrganizationStep resetKey={gstResetKey} tenantId={tenantId} data={formData.organization} statutoryData={formData.statutory} vendorId={vendorId || undefined} showClassification={isOnBehalfMode} onNext={handleOrganizationComplete} onLiveUpdate={(d) => setFormData((prev) => ({ ...prev, organization: d.organization, statutory: d.statutory }))} />;
+        return <OrganizationStep resetKey={gstResetKey} tenantId={tenantId} data={formData.organization} statutoryData={formData.statutory} vendorId={isExistingMode ? undefined : vendorId || undefined} showClassification={isOnBehalfMode} onNext={handleOrganizationComplete} onLiveUpdate={(d) => setFormData((prev) => ({ ...prev, organization: d.organization, statutory: d.statutory }))} />;
       case 3:
         return <AddressStep resetKey={gstResetKey} tenantId={tenantId} data={formData.address} onNext={(data) => handleStepComplete(3, data)} onBack={handleBack} />;
       case 4:
@@ -1632,6 +1656,25 @@ export default function VendorRegistration() {
       );
     }
     return null;
+  };
+
+  const renderExistingVendorIdentity = () => {
+    if (!isExistingMode) return null;
+    return (
+      <section aria-label="Existing Vendor Details" className="mb-4 rounded-lg border bg-muted/20 p-4">
+        <h2 className="mb-3 text-sm font-semibold text-foreground">Existing Vendor Details</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="existing-vendor-code">Existing Vendor Code</Label>
+            <Input id="existing-vendor-code" value={existingVendorCode} readOnly aria-readonly="true" className="bg-muted" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="existing-vendor-name">Existing Vendor Name</Label>
+            <Input id="existing-vendor-name" value={existingVendorName} readOnly aria-readonly="true" className="bg-muted" />
+          </div>
+        </div>
+      </section>
+    );
   };
 
 
@@ -1733,13 +1776,14 @@ export default function VendorRegistration() {
           </div>
         </header>
         <SuccessScreen
-          status={vendorStatusState}
-          vendorId={vendorId || undefined}
-          referenceNumber={submittedReferenceNumber ?? (existingVendor as any)?.reference_number ?? undefined}
-          financeComments={existingVendor?.finance_comments}
-          purchaseComments={existingVendor?.purchase_comments}
-          onEdit={isTokenMode ? undefined : handleStartEdit}
-          onBack={isTokenMode ? undefined : () => navigate('/admin/invitations')}
+          status={isExistingMode ? 'submitted' : vendorStatusState}
+          vendorId={isExistingMode ? undefined : vendorId || undefined}
+          referenceNumber={isExistingMode ? null : submittedReferenceNumber ?? (existingVendor as any)?.reference_number ?? undefined}
+          financeComments={isExistingMode ? null : (existingVendor as any)?.finance_comments}
+          purchaseComments={isExistingMode ? null : (existingVendor as any)?.purchase_comments}
+          onEdit={isExistingMode || isTokenMode ? undefined : handleStartEdit}
+          onBack={isExistingOnBehalf ? () => navigate('/admin/invitations?process=existing') : isTokenMode ? undefined : () => navigate('/admin/invitations')}
+          backLabel={isExistingOnBehalf ? 'Back to Existing Vendor Invitations' : undefined}
         />
       </div>
     );
@@ -1783,6 +1827,8 @@ export default function VendorRegistration() {
               </div>
             )}
 
+            {renderExistingVendorIdentity()}
+
             <VendorTypeSelector
               value={pendingChoiceType}
               onChange={setPendingChoiceType}
@@ -1809,6 +1855,7 @@ export default function VendorRegistration() {
 
 
   return (
+    <DocumentStorageBucketProvider bucket={isExistingMode ? 'existing-vendor-documents' : 'vendor-documents'}>
     <div className="ramky-brand-bg min-h-screen flex flex-col">
       {/* Header */}
       <header className="h-16 border-b bg-white px-6 grid grid-cols-3 items-center sticky top-0 z-50 shadow-sm">
@@ -1863,6 +1910,12 @@ export default function VendorRegistration() {
 
       {/* Main Content */}
       <div className="flex flex-col flex-1 max-w-[1280px] mx-auto w-full">
+        {isExistingOnBehalf && (
+          <div className="mx-4 sm:mx-6 mt-3 rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-3">
+            <span><strong>On Behalf Of {existingVendorName || 'Existing Vendor'}</strong><span className="block text-muted-foreground">You remain signed in as the buyer. All actions are recorded under your name.</span></span>
+            <Button variant="outline" size="sm" asChild><Link to="/admin/invitations?process=existing">Return To Invitations</Link></Button>
+          </div>
+        )}
         {onBehalfInvitationId && (
           <div className="mx-4 sm:mx-6 mt-3 rounded-md border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 flex items-center gap-2">
             <ShieldAlert className="h-4 w-4 shrink-0" />
@@ -1951,6 +2004,14 @@ export default function VendorRegistration() {
             </div>
           )}
           <div className="bg-card rounded-[10px] shadow-enterprise-md border">
+            {isExistingMode && <div className="px-4 sm:px-6 pt-4">{renderExistingVendorIdentity()}</div>}
+            {isExistingMode && existingRecord?.status === 'clarification_pending' && (
+              <div className="mx-4 sm:mx-6 mb-4 rounded-md border border-primary/30 bg-primary/5 p-4 text-sm">
+                <p className="font-semibold">Clarification Requested</p>
+                <p className="mt-1 whitespace-pre-wrap">{existingRecord.clarification_comments || 'Please review the requested changes before resubmitting.'}</p>
+                <p className="mt-1 text-muted-foreground">Only the requested information can be changed before resubmission.</p>
+              </div>
+            )}
 
             {/* Optional invited-email banner (only in token mode) */}
             {isTokenMode && invitationEmail && (
@@ -1971,13 +2032,13 @@ export default function VendorRegistration() {
               <div style={{ display: currentStep === 1 ? 'block' : 'none' }}>
                 {isInternational ? (
                   <IntlDocumentsStep
-                    vendorId={vendorId}
+                    vendorId={isExistingMode ? null : vendorId}
                     data={(formData.international ?? EMPTY_INTERNATIONAL_DATA).documents}
                     onChange={(d) => setIntlSlice('documents', d)}
                   />
                 ) : (
                   <DocumentVerificationStep
-                    vendorId={vendorId}
+                    vendorId={isExistingMode ? undefined : vendorId}
                     initialData={verifiedData}
                     initialTab={pendingDocTab}
                     onComplete={handleDocVerificationComplete}
@@ -2154,5 +2215,6 @@ export default function VendorRegistration() {
         </div>
       )}
     </div>
+    </DocumentStorageBucketProvider>
   );
 }

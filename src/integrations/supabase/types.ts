@@ -727,6 +727,8 @@ export type Database = {
           current_sap_snapshot: NonNullable<Json>
           current_stage: string | null
           dms_synced_at: string | null
+          existing_vendor_code: string | null
+          existing_vendor_name: string | null
           id: string
           invitation_id: string
           kyc_api_results: NonNullable<Json>
@@ -760,6 +762,8 @@ export type Database = {
           current_sap_snapshot?: NonNullable<Json>
           current_stage?: string | null
           dms_synced_at?: string | null
+          existing_vendor_code?: string | null
+          existing_vendor_name?: string | null
           id?: string
           invitation_id: string
           kyc_api_results?: NonNullable<Json>
@@ -792,6 +796,8 @@ export type Database = {
           current_sap_snapshot?: NonNullable<Json>
           current_stage?: string | null
           dms_synced_at?: string | null
+          existing_vendor_code?: string | null
+          existing_vendor_name?: string | null
           id?: string
           invitation_id?: string
           kyc_api_results?: NonNullable<Json>
