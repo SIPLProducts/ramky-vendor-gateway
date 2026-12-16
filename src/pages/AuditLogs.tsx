@@ -9,6 +9,8 @@ import { useAuditLogs } from '@/hooks/useVendors';
 import { Search, Activity, User, Clock } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ExistingVendorAuditLogs } from '@/components/admin/ExistingVendorAuditLogs';
 import {
   Select,
   SelectContent,
@@ -20,6 +22,7 @@ import {
 export default function AuditLogs() {
   const [searchTerm, setSearchTerm] = useState('');
   const [actionFilter, setActionFilter] = useState<string>('all');
+  const [processTab, setProcessTab] = useState<'new' | 'existing'>('new');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const { data: logs, isLoading } = useAuditLogs();
@@ -98,7 +101,8 @@ export default function AuditLogs() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Audit Logs</h1>
-          <p className="text-muted-foreground">Complete history of all vendor activities</p>
+          <p className="text-muted-foreground">Complete history of new-vendor and existing-vendor activities</p>
+          <Tabs value={processTab} onValueChange={(value) => setProcessTab(value as 'new' | 'existing')} className="mt-4"><TabsList><TabsTrigger value="new">New Vendor</TabsTrigger><TabsTrigger value="existing">Existing Vendor</TabsTrigger></TabsList></Tabs>
         </div>
         <div className="flex items-center gap-2">
           <div className="relative w-64">
@@ -128,6 +132,7 @@ export default function AuditLogs() {
         </div>
       </div>
 
+      {processTab === 'new' ? (
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -211,6 +216,7 @@ export default function AuditLogs() {
           )}
         </CardContent>
       </Card>
+      ) : <ExistingVendorAuditLogs />}
     </div>
   );
 }

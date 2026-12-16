@@ -23,3 +23,4 @@
 - Resolve queue and action buyers consistently from linked/latest invitations, then legacy vendor creators, under non-skipped buyer/company routing; preserve existing progress and surface lookup errors rather than reporting an empty queue.
 - Pin the Finance queue SDK CORS import to a release exporting that subpath and test startup with real Deno dependencies; mocked handlers cannot detect deployment-time import failures.
 - Approval queue, approve/reject action and dashboard choose a buyer's flow with the shared `selectBuyerFlow` rule (single flow governs all companies), so queues never disagree with dashboard approver names.
+- Keep Existing Vendor Revalidation records, documents, approvals and audit events separate from new-vendor tables; each invitation selects direct reconciliation or Standard Approval, and Standard Approval reuses the shared buyer/company matrix without writing `vendors` or `vendor_approval_progress`.
