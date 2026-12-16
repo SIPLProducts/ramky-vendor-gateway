@@ -1,62 +1,135 @@
-# Fix: Finance 2 Approval list empty while Dashboard shows Jayavardhan's applications
+# Existing Vendor KYC Revalidation — Isolated Portal Extension
 
-## What is happening
+## Objective
 
-- The request `{ stage: "FINANCE_2" }` is correct. The logged-in user is not in the body; the function reads it from the sign-in token sent in the request header, so Jayavardhan is identified correctly.
-- The function returns `{"items":[]}` because of a company check added in the last fix (commit 68afa9d8). It keeps a vendor only when the vendor's company is exactly the company saved on the buyer's approval-matrix row.
-- Each buyer has a single approval-matrix row tied to one company (for example Urmila devi → "IS-B Musterbank Deutschl."), but buyers register vendors under any of their many companies. So applications like Sarita (Urmila devi) are dropped from the list.
-- The Dashboard uses a different rule: when a buyer has only one approval-matrix row, that row applies whatever the vendor's company is. That is why the Dashboard shows "Finance 2 (Jayavardhan Reddy)" while the approval page shows 0.
-- Before 68afa9d8 there was no company check at all, which is why it worked earlier.
-- The Approve/Reject action has the same strict check, so after the list is fixed Jayavardhan would be blocked from acting unless it is fixed too.
+Add **Existing Vendor Revalidation (Process B)** beside **New Vendor Onboarding (Process A)** without changing the current new-vendor registration, approval, SAP creation, or DMS behavior.
 
-## Step 1 — Confirm in Production (read-only SQL)
+The inviter will choose the routing for each existing-vendor invitation:
 
-Run this in the Production SQL editor to confirm the vendor companies differ from the matrix company:
+- **Direct To Reconciliation**: submitted KYC goes straight to the SAP reconciliation workbench.
+- **Standard Approval**: submitted KYC follows the buyer’s configured Buyer, SCM, Finance and CEO Office workflow before reconciliation.
 
-```sql
-select v.reference_number, v.trade_name, v.status,
-       vt.name as vendor_company, ft.name as matrix_company,
-       p.full_name as buyer, f.skip_finance_2
-from vendors v
-join vendor_approval_progress vap on vap.vendor_id = v.id
-  and vap.stage = 'FINANCE_2' and vap.status = 'pending'
-left join vendor_invitations vi on vi.id = v.invitation_id
-join buyer_approval_flows f on f.buyer_user_id = coalesce(vi.created_by, v.user_id)
-left join tenants vt on vt.id = v.tenant_id
-left join tenants ft on ft.id = f.tenant_id
-left join profiles p on p.id = f.buyer_user_id
-order by v.reference_number desc;
-```
+The radio selector will be labelled **Vendor Type**, with **New Vendor** and **Existing Vendor** options. The database will use a separate process field so the existing domestic/international vendor type is not overloaded.
 
-Expected: rows for Sarita, Sundram Enterprises, Saeem Alam, etc. where vendor_company ≠ matrix_company.
+## 1. Invitations: clear process separation
 
-## Step 2 — Use one shared routing rule everywhere
+Add page-level sub-tabs to **Vendor Invitations**:
 
-Make the approval list and the Approve/Reject action pick the buyer's approval-matrix row the same way the Dashboard does:
+### New Vendor Onboarding
 
-1. If the buyer has exactly one row → use it, whatever the vendor's company.
-2. Else, if one row matches the vendor's company → use it.
-3. Else, if no row matches and there is exactly one "all companies" row → use it.
-4. Otherwise (ambiguous) → do not route.
+- Remains the default tab and retains the current invitation table, Create Vendor/on-behalf action, registration link, statuses and actions.
+- Existing invitation records are treated as new-vendor invitations.
+- The current `/vendor/registration` flow and new-vendor email content remain unchanged.
 
-Then the vendor appears for Jayavardhan only if that chosen row names him for Finance 2 and Finance 2 is not skipped. No approval settings, progress rows or database structure change.
+### Existing Vendor Revalidation
 
-## Step 3 — Tests
+- Lists SAP Vendor Code, BP Number, Vendor Name, Company, Email, Invitation Status, Approval Route, Submission Status and Reconciliation Status.
+- Supports search, company/status filters, pagination, copy link, resend/extend and cancellation where the record state permits it.
+- Submitted evidence and audit history cannot be removed through invitation deletion.
 
-- Single matrix row with a different company → Finance 2 item is returned and Approve is allowed.
-- Buyer with two company rows → only the matching company's approver gets it.
-- Skipped Finance 2 → still excluded.
-- Existing 160-record and error-handling tests keep passing.
+The invitation dialog will contain a **New Vendor / Existing Vendor** radio selector, defaulting to the active tab. Existing Vendor adds:
 
-## Step 4 — Deploy
+- Exact SAP Vendor Code lookup within the selected company.
+- Read-only SAP master card: vendor name, BP number, company code, GSTIN, PAN and available contact details.
+- Editable invitation email and mobile number.
+- Link validity of 7, 14, 30 or 60 days.
+- **Approval Route**: Direct To Reconciliation or Standard Approval.
+- A secure `/revalidate-vendor?token=...` link; the SAP code is resolved from the invitation rather than trusted from the URL.
 
-- Deploy `list-pending-approvals-by-stage` and `process-approval-action` to the connected backend.
-- Update `docs/FINANCE_APPROVAL_FIX.md` with the files to copy to self-hosted Production (both function folders plus `_shared/approval-routing.ts`); no frontend rebuild needed.
+SAP lookup failures will show the actual safe error and will not create an invitation with invented master data.
 
-## Technical details
+## 2. Separate vendor revalidation experience
 
-- `supabase/functions/_shared/approval-routing.ts`: add `selectBuyerFlow(flowsForBuyer, vendorTenantId)` implementing the rule above; keep `resolveApprovalBuyer`.
-- `list-pending-approvals-by-stage/index.ts`: load all flows for the candidate buyers (not only rows where the user is assigned), choose one per vendor with `selectBuyerFlow`, then require `flow[userCol] === auth.userId && !flow[skipCol]`.
-- `process-approval-action/index.ts` (line ~94): replace the `flowMatchesCompany` check with the same selection.
-- `dashboard-approvers/index.ts`: switch to the shared helper so all three stay identical.
-- AGENTS.md: record that queue, action and dashboard share one buyer-flow selection rule.
+Create a dedicated `/revalidate-vendor` page rather than adding Process B conditions to the current registration form.
+
+- Use the same secure invitation claim, email binding, expiry, session cleanup and resume behavior, implemented through separate existing-vendor handlers.
+- Show an Existing Vendor KYC Revalidation banner with SAP Vendor Code, BP Number, Vendor Name and Company.
+- Provide four focused verification cards:
+  - **PAN**: document OCR, PAN verification and PAN Comprehensive status/Aadhaar linkage.
+  - **GST**: certificate OCR, GSTIN status and filing information.
+  - **MSME/Udyam**: certificate and verification, or a Not Registered declaration.
+  - **Bank**: cancelled cheque/bank proof, OCR and penny-drop verification.
+- Reuse configured KYC providers and shared presentation/pure validation helpers, but do not use components that write directly to the current `vendors` tables.
+- Preserve PDF `use_pdf: true`, exact API-response highlighting, friendly loaders, manual verification fallback and tab-isolated document retention.
+- Support Save Draft/resume, declaration, optional submit comments and a final review before submission.
+- A clarification return reopens only the requested fields/documents and preserves all other accepted data.
+
+**Direct To Reconciliation** sets the record to reconciliation-pending immediately after valid submission. **Standard Approval** creates a separate existing-vendor approval trail using the selected buyer/company matrix and its skip rules; reconciliation opens only after final approval.
+
+## 3. User Management and identical governance
+
+Keep one set of users, roles, custom roles, companies and approval-matrix assignments for both processes.
+
+### Role Permissions and Custom Roles
+
+Add a **Vendor Process Access** area with **New Vendor** and **Existing Vendor** sub-tabs in both permission matrices:
+
+- `vendor_invitations_new` — New Vendor invitation tab and creation.
+- `vendor_invitations_existing` — Existing Vendor invitation tab and creation.
+- `existing_vendor_reconciliation` — reconciliation workbench and decisions.
+- Existing approval-stage permissions govern both processes when Standard Approval is selected.
+
+Seed the two invitation permissions from each role/custom role’s current `vendor_invitations` permission, including tenant-scoped rows. Seed reconciliation access from `sap_sync`. Missing new permission rows fall back to their legacy permission, so nobody loses access during rollout. Administrators can later separate access deliberately.
+
+### Users and Approval Matrix
+
+- Add New Vendor/Existing Vendor access filters and an access summary to the existing Users view; do not duplicate user accounts or role assignments.
+- Keep activation/deactivation, replacement, workload reassignment, custom-role management and tenant scoping common to both processes.
+- Mark the current Approval Matrix as applying to both processes. Use the shared buyer-flow selection rule, company scope and skip flags for Standard Approval; do not create a competing matrix.
+- Show Direct To Reconciliation invitations in the existing-vendor list without requiring an approval chain, while retaining buyer/company ownership for visibility and audit.
+
+Navigation, mobile menus and server functions will enforce the same permissions; hiding a tab will not be the only access check.
+
+## 4. SAP reconciliation workbench
+
+Add a permission-controlled **Existing Vendor Reconciliation** screen with a paginated queue and a detailed comparison view.
+
+The comparison matrix will show:
+
+| Attribute | SAP At Invitation | Current SAP | Vendor Submitted | KYC Verified | Result | Action |
+|---|---|---|---|---|---|---|
+
+- Cover legal/trade name, PAN, GSTIN, MSME, bank account, IFSC and other configured master fields.
+- Normalize values before comparison and label **Match**, **SAP Mismatch**, **Change Detected**, **Not Verified** or **Clarification Requested**.
+- Mask bank details in lists/logs while allowing authorized comparison.
+- Provide **Accept Vendor Data**, **Retain SAP Data** and **Request Clarification** per differing field.
+- Require all differences to be resolved before completion; bank/IFSC changes require a second authorized reviewer for maker-checker control.
+- Record every decision, comment, reviewer and timestamp in an append-only history.
+
+After reconciliation:
+
+- **Manual SAP update**: record explicit confirmation, SAP reference, user and time.
+- **Automated SAP update**: use a separately configured existing-vendor update operation, never the new-vendor BP creation operation.
+- Sync replacement documents through a separate DMS operation only after reconciliation.
+- Mark SAP/DMS synced only after explicit all-success responses; empty, partial or error responses fail closed and preserve the prior state.
+
+## 5. Separate data and access rules
+
+Add additive schema only; no existing columns, approval rows or vendor records are removed or repurposed.
+
+- **`vendor_invitations`**: add `onboarding_type` (`new_vendor`/`existing_vendor`, default `new_vendor`), optional `sap_vendor_code`, and nullable `revalidation_approval_mode` (`direct_reconciliation`/`standard_approval`). Backfill existing rows as `new_vendor` and validate process-specific values.
+- **`existing_vendor_revalidations`**: invitation/company ownership, SAP Vendor Code, BP Number, vendor user, approval mode, current stage/status, SAP invitation snapshot, vendor-submitted values, KYC results, reconciliation decisions, comments and lifecycle timestamps.
+- **`existing_vendor_documents`**: separate current and historical document metadata for each revalidation.
+- **`existing_vendor_approval_progress`**: separate stage/progress records used only by Standard Approval.
+- **`existing_vendor_revalidation_events`**: append-only submission, clarification, approval, reconciliation and sync history.
+- **`sap_vendor_master_cache`**: company-scoped SAP vendor master records and full source snapshot, keyed by company/SAP Vendor Code; populated from a configurable SAP master operation with manual refresh/on-demand lookup, not a polling schedule.
+
+Use a separate private **existing-vendor-documents** storage bucket. Vendors can access only their own invited revalidation; buyers and routed approvers follow existing visibility rules; reconciliation is limited to authorized SAP/admin users. Service functions validate identity, invitation state, tenant and permission on every mutation. Regenerate database types after the migration.
+
+## 6. Verification and rollout
+
+- Test permission inheritance and explicit restrictions for built-in/custom roles and tenant scopes.
+- Test both approval modes, skip flags, buyer/company routing, clarification/resubmit and cross-tenant denial.
+- Test that Process B never creates or updates a new-vendor `vendors` row or new-vendor approval progress.
+- Run KYC/OCR retention and API-error regressions, reconciliation decision tests, maker-checker tests and fail-closed SAP/DMS response tests.
+- Keep UUID-filtered lookups bounded and all growing queues paginated.
+- Verify the complete new-vendor invitation/registration flow as a regression, then both existing-vendor routes with test accounts and authorized document downloads.
+- Deploy the connected backend functions and document the exact migration, functions, bucket and frontend files required for self-hosted Quality/Production.
+- Live SAP master/update and DMS verification will require an available Quality destination; configuration errors will be shown distinctly and no Production configuration will be changed without approval.
+
+## Main implementation areas
+
+- New existing-vendor invitation, revalidation, approval, reconciliation and SAP/DMS functions under `supabase/functions/`, with shared routing/auth helpers.
+- New revalidation and reconciliation pages/components, plus isolated KYC adapters that reuse safe helpers rather than current vendor-writing components.
+- Targeted updates to invitations, routes/navigation, User Management permission matrices, approval queues and audit/report filters.
+- One additive database migration, generated types, focused tests and self-hosted deployment documentation.
