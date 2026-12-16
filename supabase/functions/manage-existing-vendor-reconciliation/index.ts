@@ -44,7 +44,7 @@ Deno.serve(async (req) => {
     }
 
     if (action === "refresh_sap") {
-      const result = await lookupSapVendorMaster(admin, revalidation.tenant_id, revalidation.sap_vendor_code, true);
+      const result = await lookupSapVendorMaster(admin, revalidation.tenant_id, revalidation.sap_vendor_code, true, "detail");
       const { data: updated, error: updateError } = await admin.from("existing_vendor_revalidations").update({ current_sap_snapshot: result.record, reconciliation_decisions: {}, updated_by: auth.userId }).eq("id", id).select("*").single();
       if (updateError) throw new Error(updateError.message);
       await addExistingVendorEvent(admin, id, "sap_snapshot_refreshed", auth.userId);

@@ -1,5 +1,5 @@
 import { requireAuthenticatedUser, authErrorResponse } from "../_shared/auth.ts";
-import { corsHeaders, json, adminClient, existingCallerClient, requireScreen, requireExistingBuyerCompany, lookupSapVendorMaster, addExistingVendorEvent } from "../_shared/existing-vendor.ts";
+import { corsHeaders, json, adminClient, existingCallerClient, requireScreen, hasScreen, requireExistingBuyerCompany, lookupSapVendorMaster, lookupSapVendorSummary, cacheSapVendorMaster, addExistingVendorEvent } from "../_shared/existing-vendor.ts";
 import { invokeFunctionJson } from "../_shared/invoke-function.ts";
 
 const emailPattern = /^\S+@\S+\.\S+$/;
@@ -30,12 +30,38 @@ Deno.serve(async (req) => {
     const admin = adminClient();
 
     if (action === "lookup") {
-      const tenantId = String(body.tenantId || "");
+      const requestedTenantId = String(body.tenantId || "");
       const code = String(body.sapVendorCode || "").trim();
-      if (!tenantId || !code || code.length > 40) return json({ error: "Company and a valid SAP Vendor Code are required." }, 400);
-      await requireScreen(admin, auth.userId, "vendor_invitations_existing", tenantId);
-      const result = await lookupSapVendorMaster(admin, tenantId, code, body.refresh === true);
-      return json({ success: true, ...result });
+      if (!code || code.length > 40) return json({ error: "A valid SAP Vendor Code is required." }, 400);
+      await requireScreen(admin, auth.userId, "vendor_invitations_existing");
+      const { records } = await lookupSapVendorSummary(admin, code);
+      const companyCodes = [...new Set(records.map((record) => String(record.company_code || "")).filter(Boolean))];
+      if (!companyCodes.length) return json({ error: "SAP returned no company code for this vendor." }, 404);
+      const { data: companies, error: companiesError } = await admin.from("tenants")
+        .select("id,name,code").eq("is_active", true).in("code", companyCodes);
+      if (companiesError) throw new Error(`Company lookup failed: ${companiesError.message}`);
+
+      const caller = existingCallerClient(req);
+      const { data: privileged, error: privilegedError } = await caller.rpc("is_admin_like", { _user_id: auth.userId });
+      if (privilegedError) throw new Error("Company access could not be verified.");
+      const accessible: { company: any; record: Record<string, any> }[] = [];
+      for (const company of companies ?? []) {
+        let belongs = privileged === true;
+        if (!belongs) {
+          const { data: membership, error: membershipError } = await caller.rpc("user_belongs_to_tenant", { _user_id: auth.userId, _tenant_id: company.id });
+          if (membershipError) throw new Error("Company access could not be verified.");
+          belongs = membership === true;
+        }
+        if (!belongs || !await hasScreen(admin, auth.userId, "vendor_invitations_existing", company.id)) continue;
+        const record = records.find((item) => String(item.company_code || "") === String(company.code));
+        if (record) accessible.push({ company, record });
+      }
+      if (!accessible.length) return json({ error: "The SAP vendor is not linked to a company available to your account." }, 403);
+      let selected = requestedTenantId ? accessible.find((item) => item.company.id === requestedTenantId) : undefined;
+      if (!selected && accessible.length > 1) return json({ error: "SAP returned multiple accessible companies. Select a Company and retry Lookup." }, 409);
+      selected ||= accessible[0];
+      await cacheSapVendorMaster(admin, selected.company.id, code, selected.record);
+      return json({ success: true, record: selected.record, company: selected.company, cached: false });
     }
 
     if (action === "create" || action === "create_on_behalf") {
@@ -51,7 +77,7 @@ Deno.serve(async (req) => {
       if (!frontendUrl) return json({ error: "Portal URL is required." }, 400);
       await requireScreen(admin, auth.userId, "vendor_invitations_existing", tenantId);
       if (onBehalf) await requireExistingBuyerCompany(existingCallerClient(req), auth.userId, tenantId);
-      const master = await lookupSapVendorMaster(admin, tenantId, code, body.refresh === true);
+      const master = await lookupSapVendorMaster(admin, tenantId, code, body.refresh === true, "summary");
       const { data: duplicates, error: duplicateError } = await admin.from("existing_vendor_revalidations")
         .select("id,status").eq("tenant_id", tenantId).eq("sap_vendor_code", code)
         .not("status", "in", "(completed,cancelled,rejected)").limit(1);

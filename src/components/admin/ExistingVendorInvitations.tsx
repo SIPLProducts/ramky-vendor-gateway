@@ -71,14 +71,15 @@ export function ExistingVendorInvitations({ allowedTenants, activeTenantId, defa
 
   const lookup = useMutation({
     mutationFn: async () => {
-      if (!tenantId || !sapVendorCode.trim()) throw new Error('Select a company and enter the SAP Vendor Code.');
+      if (!sapVendorCode.trim()) throw new Error('Enter the SAP Vendor Code.');
       const { data, error } = await supabase.functions.invoke('manage-existing-vendor-invitations', { body: { action: 'lookup', tenantId, sapVendorCode: sapVendorCode.trim() } });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
       return data;
     },
     onSuccess: (data) => {
-      setMaster(data.record);
+      setMaster({ ...data.record, tenant_id: data.company?.id });
+      setTenantId(data.company?.id || '');
       setLookupWarning(data.warning || '');
       if (!email && data.record?.email) setEmail(data.record.email);
     },
@@ -90,7 +91,7 @@ export function ExistingVendorInvitations({ allowedTenants, activeTenantId, defa
 
   const create = useMutation({
     mutationFn: async () => {
-      if (!master) throw new Error('Look up and confirm the SAP vendor master first.');
+      if (!master || !tenantId) throw new Error('Look up the SAP vendor and resolve an accessible company first.');
       if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error('Enter a valid vendor email address.');
       const { data, error } = await supabase.functions.invoke('manage-existing-vendor-invitations', {
         body: { action: onBehalf ? 'create_on_behalf' : 'create', tenantId, email, phoneNumber, sapVendorCode: sapVendorCode.trim(), approvalMode, expiryDays: onBehalf ? 60 : Number(expiryDays), frontendUrl: window.location.origin },
@@ -152,14 +153,27 @@ export function ExistingVendorInvitations({ allowedTenants, activeTenantId, defa
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>{onBehalf ? 'Create Existing Vendor On Behalf' : 'Create Existing Vendor Invitation'}</DialogTitle><DialogDescription>{onBehalf ? 'Complete KYC revalidation on behalf of this vendor. No invitation email will be sent.' : 'Send a secure KYC revalidation invitation to an existing vendor.'}</DialogDescription></DialogHeader>
           <div className="space-y-5 py-2">
-            <div className="space-y-2"><Label>Company</Label><TenantCombobox tenants={allowedTenants} value={tenantId || null} onChange={(id) => { setTenantId(id || ''); setMaster(null); }} placeholder="Select A Company" className="w-full" /></div>
-            <div className="space-y-2"><Label htmlFor="existing-sap-code">SAP Vendor Code</Label><div className="flex gap-2"><Input id="existing-sap-code" value={sapVendorCode} onChange={(e) => { setSapVendorCode(e.target.value); setMaster(null); }} placeholder="Enter Exact SAP Vendor Code" /><Button type="button" variant="outline" onClick={() => lookup.mutate()} disabled={lookup.isPending}>{lookup.isPending ? <InlineSpinner /> : <Search className="h-4 w-4 mr-2" />}Lookup</Button></div></div>
+            <div className="space-y-2">
+              <Label>Company</Label>
+              <TenantCombobox tenants={allowedTenants} value={tenantId || null} onChange={(id) => { setTenantId(id || ''); setMaster(null); setLookupWarning(''); }} placeholder="Select A Company Or Use SAP Lookup" className="w-full" />
+              {master?.company_name && <p className="text-xs text-muted-foreground">SAP Company: {master.company_name}</p>}
+            </div>
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="existing-sap-code">SAP Vendor Code</Label>
+                <div className="flex gap-2">
+                  <Input id="existing-sap-code" value={sapVendorCode} onChange={(e) => { if (master?.tenant_id) setTenantId(''); setSapVendorCode(e.target.value); setMaster(null); setLookupWarning(''); }} placeholder="Enter Exact SAP Vendor Code" />
+                  <Button type="button" variant="outline" onClick={() => lookup.mutate()} disabled={lookup.isPending || !sapVendorCode.trim()}>{lookup.isPending ? <InlineSpinner /> : <Search className="h-4 w-4 mr-2" />}Lookup</Button>
+                </div>
+              </div>
+              <div className="space-y-2"><Label htmlFor="existing-vendor-name">Vendor Name</Label><Input id="existing-vendor-name" value={master?.vendor_name || ''} readOnly placeholder="Filled By SAP Lookup" /></div>
+            </div>
             {lookupWarning && <Alert><AlertDescription>{lookupWarning}</AlertDescription></Alert>}
-            {master && <Card className="border-primary/30 bg-primary/5"><CardHeader className="pb-2"><CardTitle className="text-base flex items-center gap-2"><Building2 className="h-4 w-4" />SAP Master Data</CardTitle></CardHeader><CardContent className="grid sm:grid-cols-2 gap-3 text-sm"><div><span className="text-muted-foreground">Vendor Name</span><p className="font-medium">{master.vendor_name || '—'}</p></div><div><span className="text-muted-foreground">BP Number</span><p className="font-medium">{master.bp_number || '—'}</p></div><div><span className="text-muted-foreground">GSTIN</span><p>{master.gstin || '—'}</p></div><div><span className="text-muted-foreground">PAN</span><p>{master.pan || '—'}</p></div><div><span className="text-muted-foreground">Company Code</span><p>{master.company_code || '—'}</p></div></CardContent></Card>}
+            {master && <Card className="border-primary/30 bg-primary/5"><CardHeader className="pb-2"><CardTitle className="text-base flex items-center gap-2"><Building2 className="h-4 w-4" />SAP Master Data</CardTitle></CardHeader><CardContent className="grid sm:grid-cols-2 gap-3 text-sm"><div><span className="text-muted-foreground">Vendor Name</span><p className="font-medium">{master.vendor_name || '—'}</p></div><div><span className="text-muted-foreground">Company Name</span><p className="font-medium">{master.company_name || '—'}</p></div><div><span className="text-muted-foreground">BP Number</span><p className="font-medium">{master.bp_number || '—'}</p></div><div><span className="text-muted-foreground">GSTIN</span><p>{master.gstin || '—'}</p></div><div><span className="text-muted-foreground">PAN</span><p>{master.pan || '—'}</p></div><div><span className="text-muted-foreground">Company Code</span><p>{master.company_code || '—'}</p></div></CardContent></Card>}
             <div className="grid sm:grid-cols-2 gap-4"><div className="space-y-2"><Label htmlFor="existing-email">Vendor Email</Label><Input id="existing-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></div><div className="space-y-2"><Label htmlFor="existing-phone">Contact Number</Label><Input id="existing-phone" inputMode="numeric" maxLength={10} value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, '').slice(0, 10))} /></div></div>
             <div className="grid sm:grid-cols-2 gap-4">{!onBehalf && <div className="space-y-2"><Label>Link Validity</Label><Select value={expiryDays} onValueChange={setExpiryDays}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{['7','14','30','60'].map((days) => <SelectItem key={days} value={days}>{days} Days</SelectItem>)}</SelectContent></Select></div>}<div className="space-y-2"><Label>Approval Route</Label><Select value={approvalMode} onValueChange={setApprovalMode}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="direct_reconciliation">Direct To Reconciliation</SelectItem><SelectItem value="standard_approval">Standard Approval</SelectItem></SelectContent></Select></div></div>
           </div>
-          <DialogFooter><Button variant="outline" onClick={() => onDialogOpenChange(false)}>Cancel</Button><Button onClick={() => create.mutate()} disabled={!master || create.isPending}>{create.isPending ? <InlineSpinner className="mr-2" /> : <Mail className="h-4 w-4 mr-2" />}{onBehalf ? 'Start Revalidation' : 'Create Invitation'}</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" onClick={() => onDialogOpenChange(false)}>Cancel</Button><Button onClick={() => create.mutate()} disabled={!master || !tenantId || create.isPending}>{create.isPending ? <InlineSpinner className="mr-2" /> : <Mail className="h-4 w-4 mr-2" />}{onBehalf ? 'Start Revalidation' : 'Create Invitation'}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </>

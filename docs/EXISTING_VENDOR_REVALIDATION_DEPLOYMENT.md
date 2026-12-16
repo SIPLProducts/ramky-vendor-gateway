@@ -108,15 +108,16 @@ Replace the whole served `dist/`; copying only one hashed bundle leaves stale HT
 
 No live SAP vendor-master, update or DMS operation was available in the connected environment. Configure and test these exact active `sap_api_configs` names in Quality before Production:
 
-### `Existing Vendor Master`
+### `Existing Vendor Details`
 
 Used by invitation lookup and reconciliation refresh.
 
-- Set `base_url` and either `list_endpoint` or `endpoint_path`.
-- Configure the HTTP method, authentication, credentials and timeout.
-- Optional request fields support `{{sap_vendor_code}}`, `{{lifnr}}` and `{{tenant_id}}` templates. With no request fields, `key_field` is used, defaulting to `LIFNR`.
-- Direct mode sends configured Basic/Bearer credentials. Proxy mode uses the existing middleware `/sap/proxy` or `/api/sap/proxy` contract and requires the middleware URL and proxy secret.
-- The response must contain the requested SAP vendor code. Common `LIFNR`, `BP`, name, GSTIN, PAN and email response shapes are normalized and cached per tenant.
+- Set `base_url` and `endpoint_path` (for Quality, `/vendor/taxf4/help?sap-client=300`), HTTP method `POST`, authentication, credentials and timeout. Proxy mode uses the existing middleware `/sap/proxy` or `/api/sap/proxy` contract and requires the middleware URL and proxy secret.
+- Invitation and on-behalf Lookup sends `{ "VEND_CODE": "<entered code>", "LINK_GET": "X", "DETAIL_GET": "" }`. Company selection is optional before Lookup.
+- The summary array maps `VEND_NAME` to Vendor Name, `COMP_CODE` to an accessible active `tenants.code`, and `COMP_NAME` to the displayed SAP company. The resolved tenant UUID is saved with the invitation and cache.
+- If several accessible companies are returned, the user must select one and retry. Unknown or unauthorized companies fail closed. Changing the code or company invalidates the previous Lookup.
+- The summary does not need to echo the vendor code; the validated entered code is retained. Detailed refresh sends `LINK_GET` blank and `DETAIL_GET: "X"`, and supports the supplied lowercase detail fields. Summary data never replaces a detailed reconciliation snapshot.
+- The SAP vendor cache remains unique per tenant and vendor code. No database migration is required for this update.
 
 ### `Existing Vendor Update`
 
@@ -132,7 +133,7 @@ Invitation email uses the existing `smtp_email_configs`: the inviter's sender co
 
 1. Sign in with a role that previously had Vendor Invitations and SAP Sync access. Confirm New Vendor and Existing Vendor tabs and reconciliation access are present.
 2. In User Management, filter New Vendor and Existing Vendor access. In Role Permissions and Custom Roles, confirm inherited access and process sub-tabs. Change one explicit permission and confirm legacy fallback no longer overrides it.
-3. Create an Existing Vendor invitation using a real Quality SAP code. Confirm lookup data, validity, Direct to Reconciliation routing, email and secure link.
+3. Create an Existing Vendor invitation using a real Quality SAP code. Confirm Lookup sends LINK_GET=X, fills Vendor Name from VEND_NAME, automatically selects the accessible company by COMP_CODE and displays COMP_NAME. Then confirm validity, Direct to Reconciliation routing, email and secure link. Repeat with Create Vendor on behalf and test DETAIL_GET=X during reconciliation refresh.
 4. Open the link in a fresh browser. Upload and verify real PAN, GST and bank documents; test MSME registered and not registered paths. Save a draft and reopen it.
 5. Confirm a failed replacement leaves the accepted document and verification untouched. Submit and verify status `reconciliation_pending`.
 6. Create a Standard Approval invitation. Confirm the shared matrix creates Buyer, SCM CO, SCM Head, Finance 1 and Finance 2 stages, skipping CEO Office when MSME is not registered. Approve in order with comments and verify reconciliation unlocks only at the end.
@@ -158,3 +159,9 @@ Deploy the complete function source and shared dependencies, especially `manage-
 Standard Approval auto-completes only Buyer when the recorded inviting buyer submits on behalf; SCM/Finance remain pending according to the matrix. If all downstream stages are skipped, submission goes directly to reconciliation. Direct To Reconciliation is unchanged. Test expired drafts, another buyer, revoked company access, private uploads, Save Draft/Continue and ordinary invitation links before Production.
 
 On-behalf verification: 24 focused handler/shared-function tests and 19 KYC/reconciliation regressions passed. Signed-in browser checks with fictional stubbed responses exercised Start Revalidation, Save Draft, reload, Continue Revalidation, return to the Existing Vendor tab, and both original invitation dialogs. No live vendor records or documents were created by these checks. Live SAP lookup, private upload authorization and authenticated submission still require Quality verification. The connected functions were deployed; the tool-supplied preview session was rejected by live function authentication, so deployment alone is not proof of an authenticated live transaction.
+
+## SAP Lookup autofill update
+
+The active API name is now **Existing Vendor Details**. Both existing-vendor dialogs support code-first Lookup, Vendor Name autofill and accessible Company selection using the supplied `VEND_NAME`, `COMP_CODE` and `COMP_NAME` response. Deploy `manage-existing-vendor-invitations`, `manage-existing-vendor-reconciliation` and `_shared/existing-vendor.ts`, then replace the complete frontend `dist/`. No migration is required.
+
+Verification: 18 Deno shared tests passed, including the exact summary/detail bodies and supplied sample; five invitation handler tests covered code-first lookup, preferred/multiple companies and denied access; seven on-behalf KYC handler tests passed separately. Both deployed functions passed Deno type-checking and returned 401 to the invalid preview tool token rather than a startup error. Signed-in browser checks with a controlled SAP response confirmed autofill in Invitation and On Behalf, clearing after a code change, disabled creation for stale data and no page errors. These checks created no vendor records. Live Quality SAP connectivity and response verification remain pending.

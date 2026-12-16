@@ -124,7 +124,7 @@ export async function seedExistingVendorApproval(admin: any, revalidation: any, 
   if (!buyerUserId) throw new Error("The inviting buyer is not assigned to this revalidation.");
   const { data: flows, error } = await admin.from("buyer_approval_flows").select("*").eq("buyer_user_id", buyerUserId);
   if (error) throw new Error(`Approval matrix lookup failed: ${error.message}`);
-  const flow = selectBuyerFlow(flows ?? [], revalidation.tenant_id);
+  const flow: any = selectBuyerFlow(flows ?? [], revalidation.tenant_id);
   if (!flow) throw new Error("No unambiguous approval matrix is configured for this buyer and company.");
 
   const rows: Record<string, unknown>[] = [];
@@ -163,21 +163,32 @@ function pick(source: Record<string, any>, keys: string[]): string | null {
   return null;
 }
 
-export function normalizeSapVendorRecord(input: any): Record<string, any> {
+export type ExistingVendorLookupMode = "summary" | "detail";
+
+export function existingVendorRequestPayload(sapVendorCode: string, mode: ExistingVendorLookupMode): Record<string, string> {
+  return {
+    VEND_CODE: sapVendorCode.trim(),
+    LINK_GET: mode === "summary" ? "X" : "",
+    DETAIL_GET: mode === "detail" ? "X" : "",
+  };
+}
+
+export function normalizeSapVendorRecord(input: any, requestedCode?: string): Record<string, any> {
   const source = (input?.master_data && typeof input.master_data === "object" ? { ...input.master_data, ...input } : input) ?? {};
   return {
-    sap_vendor_code: pick(source, ["sap_vendor_code", "LIFNR", "SAP_VENDOR_CODE", "VENDOR_CODE", "vendorCode"]),
-    bp_number: pick(source, ["bp_number", "PARTNER", "BP_NUMBER", "BUSINESS_PARTNER", "bpNumber"]),
-    vendor_name: pick(source, ["vendor_name", "NAME1", "VENDOR_NAME", "LEGAL_NAME", "name"]),
-    company_code: pick(source, ["company_code", "BUKRS", "COMPANY_CODE"]),
-    legal_name: pick(source, ["legal_name", "NAME1", "LEGAL_NAME", "VENDOR_NAME"]),
-    trade_name: pick(source, ["trade_name", "NAME2", "TRADE_NAME"]),
-    pan: pick(source, ["pan", "PAN", "STCD3", "PAN_NUMBER"]),
-    gstin: pick(source, ["gstin", "GSTIN", "STCD1", "GST_NUMBER"]),
-    email: pick(source, ["email", "SMTP_ADDR", "EMAIL", "EMAIL_ADDRESS"]),
-    account_number: pick(source, ["account_number", "BANKN", "ACCOUNT_NUMBER"]),
-    ifsc_code: pick(source, ["ifsc_code", "IFSC", "BANKL", "IFSC_CODE"]),
-    msme_number: pick(source, ["msme_number", "MSME_NUMBER", "UDYAM_NUMBER"]),
+    sap_vendor_code: requestedCode?.trim() || pick(source, ["sap_vendor_code", "LIFNR", "SAP_VENDOR_CODE", "VENDOR_CODE", "VEND_CODE", "vendorCode", "bpartner"]),
+    bp_number: pick(source, ["bp_number", "PARTNER", "BP_NUMBER", "BUSINESS_PARTNER", "bpNumber", "bpartner"]),
+    vendor_name: pick(source, ["vendor_name", "NAME1", "VEND_NAME", "VENDOR_NAME", "LEGAL_NAME", "name", "name1"]),
+    company_code: pick(source, ["company_code", "BUKRS", "COMPANY_CODE", "COMP_CODE", "bukrs"]),
+    company_name: pick(source, ["company_name", "COMP_NAME", "comp_name", "companyName"]),
+    legal_name: pick(source, ["legal_name", "NAME1", "VEND_NAME", "LEGAL_NAME", "VENDOR_NAME", "name1"]),
+    trade_name: pick(source, ["trade_name", "NAME2", "TRADE_NAME", "name2"]),
+    pan: pick(source, ["pan", "PAN", "STCD3", "PAN_NUMBER", "j_1ipanno"]),
+    gstin: pick(source, ["gstin", "GSTIN", "STCD1", "GST_NUMBER", "stcd1"]),
+    email: pick(source, ["email", "SMTP_ADDR", "EMAIL", "EMAIL_ADDRESS", "smtp_addr"]),
+    account_number: pick(source, ["account_number", "BANKN", "ACCOUNT_NUMBER", "bank_acct"]),
+    ifsc_code: pick(source, ["ifsc_code", "IFSC", "BANKL", "IFSC_CODE", "bank_key"]),
+    msme_number: pick(source, ["msme_number", "MSME_NUMBER", "UDYAM_NUMBER", "msme"]),
     raw: input,
   };
 }
@@ -242,51 +253,83 @@ export async function callSapEndpoint(config: any, credentials: any, path: strin
   }
 }
 
-export async function lookupSapVendorMaster(admin: any, tenantId: string, sapVendorCode: string, refresh = false): Promise<{ record: Record<string, any>; cached: boolean; warning?: string }> {
+async function existingVendorConfig(admin: any): Promise<any> {
+  const { data: config, error } = await admin.from("sap_api_configs")
+    .select("*").eq("name", "Existing Vendor Details").eq("is_active", true).maybeSingle();
+  if (error) throw new Error(`SAP configuration lookup failed: ${error.message}`);
+  return config;
+}
+
+async function requestExistingVendorRecords(admin: any, code: string, mode: ExistingVendorLookupMode, suppliedConfig?: any): Promise<Record<string, any>[]> {
+  const config = suppliedConfig ?? await existingVendorConfig(admin);
+  if (!config) throw new Error("SAP Existing Vendor Details is not configured.");
+  const { data: credentials, error: credentialError } = await admin.from("sap_api_credentials").select("*").eq("config_id", config.id).maybeSingle();
+  if (credentialError) throw new Error(`SAP credential lookup failed: ${credentialError.message}`);
+  const path = config.list_endpoint || config.endpoint_path;
+  const method = String(config.http_method || "POST").toUpperCase();
+  const response = await callSapEndpoint(config, credentials, path, method, existingVendorRequestPayload(code, mode));
+  const records = findRecords(response);
+  if (!records.length) throw new Error(`SAP returned no ${mode} record for vendor code ${code}.`);
+  return records.map((record) => normalizeSapVendorRecord(record, code));
+}
+
+export async function lookupSapVendorSummary(admin: any, sapVendorCode: string): Promise<{ records: Record<string, any>[] }> {
+  const code = sapVendorCode.trim();
+  return { records: await requestExistingVendorRecords(admin, code, "summary") };
+}
+
+export async function cacheSapVendorMaster(admin: any, tenantId: string, sapVendorCode: string, record: Record<string, any>): Promise<void> {
+  const row = {
+    tenant_id: tenantId,
+    sap_vendor_code: sapVendorCode.trim(),
+    bp_number: record.bp_number,
+    vendor_name: record.vendor_name,
+    company_code: record.company_code,
+    gstin: record.gstin,
+    pan: record.pan,
+    email: record.email,
+    master_data: record.raw,
+    source: "sap",
+    last_synced_at: new Date().toISOString(),
+  };
+  const { error } = await admin.from("sap_vendor_master_cache").upsert(row, { onConflict: "tenant_id,sap_vendor_code" });
+  if (error) throw new Error(`Could not cache SAP vendor master: ${error.message}`);
+}
+
+export function selectSapVendorRecord(records: Record<string, any>[], companyCode?: string | null): Record<string, any> {
+  if (companyCode) {
+    const matches = records.filter((record) => String(record.company_code || "") === String(companyCode));
+    if (matches.length) return matches[0];
+    throw new Error(`SAP returned no vendor record for company code ${companyCode}.`);
+  }
+  if (records.length === 1) return records[0];
+  throw new Error("SAP returned multiple company records. Select a company and retry Lookup.");
+}
+
+export async function lookupSapVendorMaster(
+  admin: any,
+  tenantId: string,
+  sapVendorCode: string,
+  refresh = false,
+  mode: ExistingVendorLookupMode = "detail",
+): Promise<{ record: Record<string, any>; cached: boolean; warning?: string }> {
   const code = sapVendorCode.trim();
   const { data: cached, error: cacheError } = await admin.from("sap_vendor_master_cache")
     .select("*").eq("tenant_id", tenantId).eq("sap_vendor_code", code).maybeSingle();
   if (cacheError) throw new Error(`SAP vendor cache lookup failed: ${cacheError.message}`);
-  if (cached && !refresh) return { record: normalizeSapVendorRecord(cached), cached: true };
+  const { data: tenant, error: tenantError } = await admin.from("tenants").select("id,code").eq("id", tenantId).maybeSingle();
+  if (tenantError || !tenant) throw new Error("The selected portal company could not be found.");
+  const cachedRecord = cached ? normalizeSapVendorRecord(cached) : null;
+  const cacheMatchesCompany = cachedRecord && String(cachedRecord.company_code || "") === String(tenant.code || "");
+  if (cacheMatchesCompany && !refresh) return { record: cachedRecord, cached: true };
 
-  const { data: config, error: configError } = await admin.from("sap_api_configs")
-    .select("*").eq("name", "Existing Vendor Master").eq("is_active", true).maybeSingle();
-  if (configError) throw new Error(`SAP configuration lookup failed: ${configError.message}`);
+  const config = await existingVendorConfig(admin);
   if (!config) {
-    if (cached) return { record: normalizeSapVendorRecord(cached), cached: true, warning: "Showing cached SAP data; the Existing Vendor Master refresh operation is not configured." };
-    throw new Error("SAP Existing Vendor Master is not configured and no cached record exists for this vendor code.");
+    if (cacheMatchesCompany) return { record: cachedRecord, cached: true, warning: "Showing cached SAP data; the Existing Vendor Details refresh operation is not configured." };
+    throw new Error("SAP Existing Vendor Details is not configured and no cached record exists for this vendor code and company.");
   }
-  const { data: credentials, error: credentialError } = await admin.from("sap_api_credentials").select("*").eq("config_id", config.id).maybeSingle();
-  if (credentialError) throw new Error(`SAP credential lookup failed: ${credentialError.message}`);
-  const { data: requestFields, error: fieldsError } = await admin.from("sap_api_request_fields").select("*").eq("config_id", config.id).order("order_index");
-  if (fieldsError) throw new Error(`SAP request-field lookup failed: ${fieldsError.message}`);
-  const values: Record<string, string> = { sap_vendor_code: code, lifnr: code, tenant_id: tenantId };
-  const payload: Record<string, string> = {};
-  for (const field of requestFields ?? []) {
-    const template = String(field.default_value ?? `{{${field.field_name}}}`);
-    payload[field.field_name] = template.replace(/\{\{(\w+)\}\}/g, (_: string, key: string) => values[key.toLowerCase()] ?? values.sap_vendor_code);
-  }
-  if (!Object.keys(payload).length) payload[config.key_field || "LIFNR"] = code;
-  const path = config.list_endpoint || config.endpoint_path;
-  const method = String(config.http_method || "GET").toUpperCase();
-  const response = await callSapEndpoint(config, credentials, path, method, payload);
-  const records = findRecords(response);
-  const normalized = records.map(normalizeSapVendorRecord).find((r) => String(r.sap_vendor_code || "") === code);
-  if (!normalized?.sap_vendor_code) throw new Error(`SAP returned no vendor master for code ${code}.`);
-  const row = {
-    tenant_id: tenantId,
-    sap_vendor_code: code,
-    bp_number: normalized.bp_number,
-    vendor_name: normalized.vendor_name,
-    company_code: normalized.company_code,
-    gstin: normalized.gstin,
-    pan: normalized.pan,
-    email: normalized.email,
-    master_data: normalized.raw,
-    source: "sap",
-    last_synced_at: new Date().toISOString(),
-  };
-  const { error: upsertError } = await admin.from("sap_vendor_master_cache").upsert(row, { onConflict: "tenant_id,sap_vendor_code" });
-  if (upsertError) throw new Error(`Could not cache SAP vendor master: ${upsertError.message}`);
+  const records = await requestExistingVendorRecords(admin, code, mode, config);
+  const normalized = selectSapVendorRecord(records, tenant.code);
+  await cacheSapVendorMaster(admin, tenantId, code, normalized);
   return { record: normalized, cached: false };
 }
