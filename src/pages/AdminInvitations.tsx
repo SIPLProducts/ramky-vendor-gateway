@@ -2,7 +2,7 @@ import { ApiLoader } from "@/components/common/ApiLoader";
 import { useEffect, useState } from 'react';
 import { paginateItems } from '@/lib/pagination';
 import { TenantCombobox } from '@/components/admin/TenantCombobox';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { safeUUID } from '@/lib/uuid';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -81,7 +81,10 @@ export default function AdminInvitations() {
   const navigate = useNavigate();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isExistingDialogOpen, setIsExistingDialogOpen] = useState(false);
-  const [processTab, setProcessTab] = useState<'new' | 'existing'>('new');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const processTab = searchParams.get('process') === 'existing' ? 'existing' : 'new';
+  const setProcessTab = (value: 'new' | 'existing') => setSearchParams((previous) => { previous.set('process', value); return previous; });
+  const [existingDialogMode, setExistingDialogMode] = useState<'invite' | 'on_behalf'>('invite');
   const [isCreateVendorOpen, setIsCreateVendorOpen] = useState(false);
   const [cvEmail, setCvEmail] = useState('');
   const [cvVendorName, setCvVendorName] = useState('');
@@ -739,8 +742,9 @@ export default function AdminInvitations() {
             Create Vendor
           </Button>}
 
+          {processTab === 'existing' && canExistingVendor && <Button variant="outline" className="gap-2" onClick={() => { setExistingDialogMode('on_behalf'); setIsExistingDialogOpen(true); }}><UserPlus className="h-4 w-4" />Create Vendor</Button>}
           {processTab === 'existing' ? (
-            canExistingVendor && <Button className="gap-2" onClick={() => setIsExistingDialogOpen(true)}><Plus className="h-4 w-4" />Existing Vendor Invitation</Button>
+            canExistingVendor && <Button className="gap-2" onClick={() => { setExistingDialogMode('invite'); setIsExistingDialogOpen(true); }}><Plus className="h-4 w-4" />Existing Vendor Invitation</Button>
           ) : !canNewVendor ? null : (
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
@@ -1192,6 +1196,7 @@ export default function AdminInvitations() {
           allowedTenants={allowedTenants}
           activeTenantId={activeTenantId}
           defaultTenantId={effectiveTenantId || ''}
+          dialogMode={existingDialogMode}
           dialogOpen={isExistingDialogOpen}
           onDialogOpenChange={setIsExistingDialogOpen}
         />

@@ -270,6 +270,14 @@ if [[ $SKIP_MIG -eq 0 && -d "$SOURCE_DIR/supabase/migrations" ]]; then
     exit 1
   fi
 
+  ON_BEHALF_MIGRATION="$SOURCE_DIR/drizzle/migrations/0007_existing_vendor_on_behalf_document_access.sql"
+  if [[ -f "$ON_BEHALF_MIGRATION" ]]; then
+    cp -f "$ON_BEHALF_MIGRATION" "$MIG_DIR/20261216054700_existing_vendor_on_behalf_document_access.sql"
+  else
+    echo "ERROR: required Existing Vendor on-behalf document migration is missing." >&2
+    exit 1
+  fi
+
   RUNNER="$APP_ROOT/run-migrations.sh"
   # Always refresh the runner so deployment fixes are not hidden by an older copy.
   cp -f "$SOURCE_DIR/scripts/selfhost/run-migrations.sh" "$RUNNER"

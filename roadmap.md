@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] Add Existing Vendor Create Vendor on behalf, secure draft/document access and buyer-aware approval routing.
+- [x] Verify on-behalf creation/resumption with stubbed browser responses, buyer-only authorization and workflow tests, and unchanged new-vendor controls; update self-hosted rollout.
+- [ ] Verify live on-behalf SAP lookup, private document upload and authenticated submission on Quality; requires a Quality SAP record/service destination and self-hosted server access.
+
 - [x] Add isolated existing-vendor schema, private storage policies and inherited process permissions.
 - [x] Add New Vendor/Existing Vendor invitation tabs, SAP lookup and per-invitation approval routing.
 - [x] Add the standalone vendor KYC revalidation page with draft, verification and submission.

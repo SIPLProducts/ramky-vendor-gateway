@@ -65,6 +65,7 @@ export async function invitationForToken(admin: any, token: string): Promise<any
     .eq("token", token).maybeSingle();
   if (error) throw new Error(`Invitation lookup failed: ${error.message}`);
   if (!data || data.onboarding_type !== "existing_vendor") throw new Error("Invalid existing-vendor invitation link.");
+  if (data.created_on_behalf) throw new Error("This revalidation must be opened by its creating buyer from Invitations.");
   if (data.expires_at && new Date(data.expires_at).getTime() < Date.now()) throw new Error("This invitation link has expired. Please ask your buyer to resend it.");
   return data;
 }
@@ -91,7 +92,34 @@ export const EXISTING_APPROVAL_STAGES = [
   { stage: "CEO_OFFICE", userColumn: "ceo_office_user_id", skipColumn: "skip_ceo_office" },
 ] as const;
 
-export async function seedExistingVendorApproval(admin: any, revalidation: any, invitation: any, submittedData: any): Promise<{ firstStage: string | null; count: number }> {
+export function existingCallerClient(req: Request): any {
+  return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") || "" } }, auth: { persistSession: false } });
+}
+
+export async function requireExistingBuyerCompany(caller: any, userId: string, tenantId: string): Promise<void> {
+  await requireScreen(caller, userId, "vendor_invitations_existing", tenantId);
+  const membership = await caller.rpc("user_belongs_to_tenant", { _user_id: userId, _tenant_id: tenantId });
+  const privileged = await caller.rpc("is_admin_like", { _user_id: userId });
+  if (membership.error || privileged.error) throw new Error("Company access could not be verified.");
+  if (membership.data !== true && privileged.data !== true) throw new Error("You no longer have access to this company.");
+}
+
+export async function revalidationForBuyer(admin: any, invitationId: string, userId: string, caller = admin) {
+  const { data: invitation, error } = await admin.from("vendor_invitations").select("*").eq("id", invitationId).maybeSingle();
+  if (error) throw new Error("Invitation lookup failed.");
+  if (!invitation || invitation.onboarding_type !== "existing_vendor" || invitation.created_on_behalf !== true || invitation.created_by !== userId) throw new Error("This on-behalf draft belongs to a different buyer.");
+  if (new Date(invitation.expires_at).getTime() <= Date.now()) throw new Error("This on-behalf draft has expired.");
+  await requireExistingBuyerCompany(caller, userId, invitation.tenant_id);
+  const { data: revalidation, error: recordError } = await admin.from("existing_vendor_revalidations").select("*").eq("invitation_id", invitation.id).maybeSingle();
+  if (recordError || !revalidation || revalidation.buyer_user_id !== userId) throw new Error("The on-behalf revalidation could not be found.");
+  return { invitation, revalidation };
+}
+
+export function buyerAutoApproval(invitation: any, submittingUserId?: string): boolean {
+  return invitation.created_on_behalf === true && !!submittingUserId && invitation.created_by === submittingUserId;
+}
+
+export async function seedExistingVendorApproval(admin: any, revalidation: any, invitation: any, submittedData: any, submittingUserId?: string): Promise<{ firstStage: string | null; count: number }> {
   const buyerUserId = invitation.created_by || revalidation.buyer_user_id;
   if (!buyerUserId) throw new Error("The inviting buyer is not assigned to this revalidation.");
   const { data: flows, error } = await admin.from("buyer_approval_flows").select("*").eq("buyer_user_id", buyerUserId);
@@ -112,16 +140,19 @@ export async function seedExistingVendorApproval(admin: any, revalidation: any, 
       level_number: level,
       stage: def.stage,
       assigned_to: assignedTo,
-      status: "pending",
-      started_at: level === 1 ? new Date().toISOString() : null,
+      status: def.stage === "BUYER" && buyerAutoApproval(invitation, submittingUserId) ? "approved" : "pending",
+      ...(def.stage === "BUYER" && buyerAutoApproval(invitation, submittingUserId) ? { acted_by: submittingUserId, acted_at: new Date().toISOString(), comments: "Auto-approved: submitted by buyer on behalf of vendor" } : {}),
+      started_at: null,
     });
   }
   if (!rows.length) throw new Error("The approval matrix has no active approval stages for this revalidation.");
+  const firstPending = rows.find((row) => row.status === "pending");
+  if (firstPending) firstPending.started_at = new Date().toISOString();
   const { error: deleteError } = await admin.from("existing_vendor_approval_progress").delete().eq("revalidation_id", revalidation.id);
   if (deleteError) throw new Error(`Could not reset approval routing: ${deleteError.message}`);
   const { error: insertError } = await admin.from("existing_vendor_approval_progress").insert(rows);
   if (insertError) throw new Error(`Could not create approval routing: ${insertError.message}`);
-  return { firstStage: String(rows[0].stage), count: rows.length };
+  return { firstStage: firstPending ? String(firstPending.stage) : null, count: rows.length };
 }
 
 function pick(source: Record<string, any>, keys: string[]): string | null {

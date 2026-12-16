@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ApiLoader } from '@/components/common/ApiLoader';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -17,7 +17,8 @@ const clarificationAliases: Record<DocumentType, string[]> = {
 
 export default function ExistingVendorRevalidation() {
   const [params] = useSearchParams();
-  const token = params.get('token') ?? '';
+  const onBehalfOf = params.get('onBehalfOf') ?? '';
+  const token = onBehalfOf ? `onBehalfOf:${onBehalfOf}` : params.get('token') ?? '';
   const [record, setRecord] = useState<RevalidationResponse | null>(null);
   const [data, setData] = useState<RevalidationData>({});
   const [results, setResults] = useState<Partial<Record<DocumentType, Verification>>>({});
@@ -49,7 +50,7 @@ export default function ExistingVendorRevalidation() {
     void (async () => {
       try {
         if (!token) throw new Error('Please use the secure invitation link in your email.');
-        await claimRevalidationInvitation(token);
+        if (!onBehalfOf) await claimRevalidationInvitation(token);
         if (cancelled) return;
         const response = await manageRevalidation(token, 'get');
         if (!cancelled) hydrate(response);
@@ -93,7 +94,7 @@ export default function ExistingVendorRevalidation() {
       await manageRevalidation(token, action, { data, kycResults: results, submitComments: comments });
       setDirty(false); setReview(false);
       if (action === 'submit') setRecord((previous) => previous ? { ...previous, revalidation: { ...previous.revalidation, status: 'submitted' } } : previous);
-      setNotice(action === 'submit' ? 'Your KYC revalidation has been submitted successfully.' : 'Draft saved. Reopen this invitation link to resume.');
+      setNotice(action === 'submit' ? 'Your KYC revalidation has been submitted successfully.' : onBehalfOf ? 'Draft saved. Continue from Existing Vendor Revalidation in Invitations.' : 'Draft saved. Reopen this invitation link to resume.');
       try { hydrate(await manageRevalidation(token, 'get')); } catch { setNotice(action === 'submit' ? 'Submitted successfully. Reopen this link to view the latest status.' : 'Draft saved. The latest status could not be refreshed.'); }
     } catch (error) { setError(error instanceof Error ? error.message : 'Unable to save your changes.'); }
     finally { mutation.current = false; setSaving(false); }
@@ -112,6 +113,7 @@ export default function ExistingVendorRevalidation() {
     <header className="border-b bg-card"><div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6"><span className="font-semibold">Vyapaar Portal</span><img src={ramkyLogo} alt="Ramky" className="h-10 w-auto object-contain" /></div></header>
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
       <div><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Existing Vendor KYC Revalidation</h1><p className="mt-2 text-sm text-muted-foreground">Review your SAP details and verify your current KYC information.</p></div>
+      {onBehalfOf && <div className="rounded-md border border-primary/30 bg-primary/5 p-4 flex flex-wrap justify-between gap-3"><span><strong>On Behalf Of {record?.revalidation.vendor_name || 'Existing Vendor'}</strong><p className="text-sm text-muted-foreground">You remain signed in as the buyer. All actions are recorded under your name.</p></span><Button variant="outline" asChild><Link to="/admin/invitations?process=existing">Return To Invitations</Link></Button></div>}
       {error && <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{error}{!record && !loading && <Button variant="outline" className="ml-3" onClick={() => setRetry((value) => value + 1)}>Retry</Button>}</div>}
       {notice && <div role="status" className="rounded-md border border-primary/30 bg-primary/5 p-4 text-sm">{notice}</div>}
       {loading ? <ApiLoader label="Opening Your Secure Revalidation…" hint="Please wait while we verify your invitation." /> : record && <>

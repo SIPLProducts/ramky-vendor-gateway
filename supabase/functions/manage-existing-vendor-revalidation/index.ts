@@ -1,5 +1,5 @@
 import { requireAuthenticatedUser, authErrorResponse } from "../_shared/auth.ts";
-import { corsHeaders, json, adminClient, revalidationForVendorToken, seedExistingVendorApproval, addExistingVendorEvent } from "../_shared/existing-vendor.ts";
+import { corsHeaders, json, adminClient, existingCallerClient, revalidationForVendorToken, revalidationForBuyer, seedExistingVendorApproval, addExistingVendorEvent } from "../_shared/existing-vendor.ts";
 
 const editableStatuses = new Set(["invited", "draft", "clarification_pending"]);
 const documentTypes = new Set(["pan", "gst", "msme", "bank"]);
@@ -37,10 +37,11 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json();
     const token = String(body.token || "");
+    const onBehalfOf = String(body.onBehalfOf || "");
     const action = String(body.action || "get");
-    if (!token) return json({ error: "Invitation token is required." }, 400);
+    if ((!token && !onBehalfOf) || (token && onBehalfOf) || (onBehalfOf && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(onBehalfOf))) return json({ error: "A valid invitation reference is required." }, 400);
     const admin = adminClient();
-    const { invitation, revalidation } = await revalidationForVendorToken(admin, token, auth.userId, auth.email);
+    const { invitation, revalidation } = onBehalfOf ? await revalidationForBuyer(admin, onBehalfOf, auth.userId, existingCallerClient(req)) : await revalidationForVendorToken(admin, token, auth.userId, auth.email);
     if (revalidation.status === "cancelled") return json({ error: "This revalidation invitation has been cancelled." }, 410);
 
     if (action === "get") {
@@ -58,7 +59,7 @@ Deno.serve(async (req) => {
       assertClarificationScope(revalidation, data);
       const nextStatus = revalidation.status === "invited" ? "draft" : revalidation.status;
       const { data: updated, error } = await admin.from("existing_vendor_revalidations").update({
-        vendor_user_id: auth.userId,
+        ...(!onBehalfOf ? { vendor_user_id: auth.userId } : {}),
         vendor_submitted_data: data,
         kyc_api_results: results,
         submit_comments: String(body.submitComments || "") || null,
@@ -66,7 +67,7 @@ Deno.serve(async (req) => {
         updated_by: auth.userId,
       }).eq("id", revalidation.id).select("*").single();
       if (error) throw new Error(error.message);
-      await admin.from("vendor_invitations").update({ user_id: auth.userId, used_at: invitation.used_at || new Date().toISOString() }).eq("id", invitation.id);
+      await admin.from("vendor_invitations").update({ ...(!onBehalfOf ? { user_id: auth.userId } : {}), used_at: invitation.used_at || new Date().toISOString() }).eq("id", invitation.id);
       await addExistingVendorEvent(admin, revalidation.id, "draft_saved", auth.userId, { fromStatus: revalidation.status, toStatus: nextStatus });
       return json({ success: true, revalidation: updated });
     }
@@ -115,12 +116,12 @@ Deno.serve(async (req) => {
       let status = "reconciliation_pending";
       let stage: string | null = null;
       if (revalidation.approval_mode === "standard_approval") {
-        const seeded = await seedExistingVendorApproval(admin, revalidation, invitation, data);
-        status = "in_approval";
+        const seeded = await seedExistingVendorApproval(admin, revalidation, invitation, data, auth.userId);
+        status = seeded.firstStage ? "in_approval" : "reconciliation_pending";
         stage = seeded.firstStage;
       }
       const { data: updated, error } = await admin.from("existing_vendor_revalidations").update({
-        vendor_user_id: auth.userId,
+        ...(!onBehalfOf ? { vendor_user_id: auth.userId } : {}),
         vendor_submitted_data: data,
         kyc_api_results: results,
         submit_comments: String(body.submitComments || "") || null,
@@ -132,7 +133,7 @@ Deno.serve(async (req) => {
         updated_by: auth.userId,
       }).eq("id", revalidation.id).select("*").single();
       if (error) throw new Error(error.message);
-      await admin.from("vendor_invitations").update({ used_at: new Date().toISOString(), user_id: auth.userId }).eq("id", invitation.id);
+      await admin.from("vendor_invitations").update({ used_at: new Date().toISOString(), ...(!onBehalfOf ? { user_id: auth.userId } : {}) }).eq("id", invitation.id);
       await addExistingVendorEvent(admin, revalidation.id, "submitted", auth.userId, { fromStatus: revalidation.status, toStatus: status, stage, comments: String(body.submitComments || "") || null, details: { approval_mode: revalidation.approval_mode } });
       return json({ success: true, revalidation: updated });
     }

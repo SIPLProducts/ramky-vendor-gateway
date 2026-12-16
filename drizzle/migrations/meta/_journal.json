@@ -50,6 +50,13 @@
       "when": 1797385810062,
       "tag": "0006_add_existing_vendor_revalidation",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797400287863,
+      "tag": "0007_existing_vendor_on_behalf_document_access",
+      "breakpoints": true
     }
   ]
 }

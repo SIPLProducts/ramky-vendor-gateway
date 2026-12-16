@@ -1,5 +1,5 @@
 import { requireAuthenticatedUser, authErrorResponse } from "../_shared/auth.ts";
-import { corsHeaders, json, adminClient, requireScreen, lookupSapVendorMaster, addExistingVendorEvent } from "../_shared/existing-vendor.ts";
+import { corsHeaders, json, adminClient, existingCallerClient, requireScreen, requireExistingBuyerCompany, lookupSapVendorMaster, addExistingVendorEvent } from "../_shared/existing-vendor.ts";
 import { invokeFunctionJson } from "../_shared/invoke-function.ts";
 
 const emailPattern = /^\S+@\S+\.\S+$/;
@@ -38,7 +38,8 @@ Deno.serve(async (req) => {
       return json({ success: true, ...result });
     }
 
-    if (action === "create") {
+    if (action === "create" || action === "create_on_behalf") {
+      const onBehalf = action === "create_on_behalf";
       const tenantId = String(body.tenantId || "");
       const email = String(body.email || "").trim().toLowerCase();
       const code = String(body.sapVendorCode || "").trim();
@@ -49,6 +50,7 @@ Deno.serve(async (req) => {
       if (![7, 14, 30, 60].includes(expiryDays)) return json({ error: "Link validity must be 7, 14, 30 or 60 days." }, 400);
       if (!frontendUrl) return json({ error: "Portal URL is required." }, 400);
       await requireScreen(admin, auth.userId, "vendor_invitations_existing", tenantId);
+      if (onBehalf) await requireExistingBuyerCompany(existingCallerClient(req), auth.userId, tenantId);
       const master = await lookupSapVendorMaster(admin, tenantId, code, body.refresh === true);
       const { data: duplicates, error: duplicateError } = await admin.from("existing_vendor_revalidations")
         .select("id,status").eq("tenant_id", tenantId).eq("sap_vendor_code", code)
@@ -65,6 +67,7 @@ Deno.serve(async (req) => {
         vendor_name: master.record.vendor_name || String(body.vendorName || "") || null,
         phone_number: String(body.phoneNumber || "") || null,
         created_by: auth.userId,
+        created_on_behalf: onBehalf,
         onboarding_type: "existing_vendor",
         sap_vendor_code: code,
         revalidation_approval_mode: approvalMode,
@@ -79,7 +82,7 @@ Deno.serve(async (req) => {
         vendor_name: master.record.vendor_name,
         company_code: master.record.company_code,
         approval_mode: approvalMode,
-        status: "invited",
+        status: onBehalf ? "draft" : "invited",
         sap_master_snapshot: master.record,
         current_sap_snapshot: master.record,
         created_by: auth.userId,
@@ -89,7 +92,8 @@ Deno.serve(async (req) => {
         await admin.from("vendor_invitations").delete().eq("id", invitation.id);
         throw new Error(revalidationError.message);
       }
-      await addExistingVendorEvent(admin, revalidation.id, "invitation_created", auth.userId, { toStatus: "invited", details: { approval_mode: approvalMode } });
+      await addExistingVendorEvent(admin, revalidation.id, onBehalf ? "on_behalf_started" : "invitation_created", auth.userId, { toStatus: onBehalf ? "draft" : "invited", details: { approval_mode: approvalMode, on_behalf: onBehalf } });
+      if (onBehalf) return json({ success: true, invitation, revalidation, emailSent: false, onBehalf: true });
       const { data: tenant } = await admin.from("tenants").select("name").eq("id", tenantId).maybeSingle();
       const emailResult = await sendEmail(body, invitation, tenant?.name || "Vyapaar Portal", auth.email, frontendUrl);
       await admin.from("vendor_invitations").update({ email_sent_at: emailResult.ok ? new Date().toISOString() : null }).eq("id", invitation.id);
@@ -110,6 +114,7 @@ Deno.serve(async (req) => {
         await addExistingVendorEvent(admin, revalidation.id, "invitation_cancelled", auth.userId, { fromStatus: revalidation.status, toStatus: "cancelled" });
         return json({ success: true });
       }
+      if (invitation.created_on_behalf) return json({ error: "On-behalf drafts do not send invitation emails." }, 409);
       const expiryDays = Number(body.expiryDays || 14);
       if (![7, 14, 30, 60].includes(expiryDays)) return json({ error: "Invalid link validity." }, 400);
       const expiresAt = new Date(Date.now() + expiryDays * 86400000).toISOString();

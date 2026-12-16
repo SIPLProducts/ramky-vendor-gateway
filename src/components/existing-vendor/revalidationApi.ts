@@ -69,7 +69,7 @@ async function invoke(name: string, body: Record<string, unknown>) {
 }
 
 export async function manageRevalidation(token: string, action: 'get' | 'save' | 'submit' | 'save_document', values: Record<string, unknown> = {}) {
-  return invoke('manage-existing-vendor-revalidation', { action, token, ...values });
+  return invoke('manage-existing-vendor-revalidation', { action, ...(token.startsWith('onBehalfOf:') ? { onBehalfOf: token.slice('onBehalfOf:'.length) } : { token }), ...values });
 }
 
 const claims = new Map<string, Promise<void>>();

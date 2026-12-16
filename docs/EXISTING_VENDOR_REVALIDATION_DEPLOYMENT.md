@@ -146,3 +146,15 @@ Invitation email uses the existing `smtp_email_configs`: the inviter's sender co
 Focused browser checks used an isolated test account and stubbed KYC responses. They covered both routing modes, all four cards, draft/submit, five sequential approvals, comparison decisions, reconciliation and manual sync. The fictional records and six private uploads were deleted after the checks. Unit tests cover reconciliation normalization and fail-closed SAP/DMS responses; TypeScript compilation and the preview build passed.
 
 These checks do not prove live SAP master lookup, real KYC providers, SMTP delivery, automated SAP update, DMS transport or self-hosted Quality/Production behavior. Those remain environment verification steps; no real Production transaction was performed.
+
+## Create Vendor on behalf update
+
+The Existing Vendor Revalidation tab now has **Create Vendor** alongside **Existing Vendor Invitation**. Create Vendor performs SAP lookup, creates a buyer-owned draft without email, and opens `/revalidate-vendor?onBehalfOf=<invitation-id>` without changing the buyer’s session. Eligible drafts have **Continue Revalidation**.
+
+Apply `drizzle/migrations/0007_existing_vendor_on_behalf_document_access.sql`; the deployment script copies it as `20261216054700_existing_vendor_on_behalf_document_access.sql`. This extends the existing private document helper only for the recorded creating buyer with current company/process access and a valid editable invitation. It does not make the bucket public or assign the buyer as `vendor_user_id`.
+
+Deploy the complete function source and shared dependencies, especially `manage-existing-vendor-invitations`, `manage-existing-vendor-revalidation`, `_shared/existing-vendor.ts`, and `claim-existing-vendor-invite` (the shared token guard prevents claiming on-behalf drafts as a vendor). Rebuild and replace the complete `dist/`.
+
+Standard Approval auto-completes only Buyer when the recorded inviting buyer submits on behalf; SCM/Finance remain pending according to the matrix. If all downstream stages are skipped, submission goes directly to reconciliation. Direct To Reconciliation is unchanged. Test expired drafts, another buyer, revoked company access, private uploads, Save Draft/Continue and ordinary invitation links before Production.
+
+On-behalf verification: 24 focused handler/shared-function tests and 19 KYC/reconciliation regressions passed. Signed-in browser checks with fictional stubbed responses exercised Start Revalidation, Save Draft, reload, Continue Revalidation, return to the Existing Vendor tab, and both original invitation dialogs. No live vendor records or documents were created by these checks. Live SAP lookup, private upload authorization and authenticated submission still require Quality verification. The connected functions were deployed; the tool-supplied preview session was rejected by live function authentication, so deployment alone is not proof of an authenticated live transaction.
