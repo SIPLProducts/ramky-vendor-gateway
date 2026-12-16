@@ -23,8 +23,9 @@ Keep the existing pagination and add reference number, buyer company, invited-by
 
 ### Actions and comments
 
-- Keep **Review** and its current reconciliation workbench unchanged.
-- Add a **Comments** icon beside Review, matching the New Vendor list interaction.
+- Rename the current **Review** button to **Compare**.
+- Clicking **Compare** opens the same field-comparison workbench below the table shown in the second screenshot, with all current comparison and reconciliation actions unchanged.
+- Add a **Comments** icon beside Compare, matching the New Vendor list interaction.
 - Open an Existing Vendor comments dialog showing the latest comment and history with stage, user, action, comment and date/time.
 - Read comments only from `existing_vendor_approval_progress` and `existing_vendor_revalidation_events`; include submission, approval, rejection, clarification and reconciliation comments while removing duplicate entries.
 - Do not expose event `details`, bank snapshots or internal payloads in the comments response.
