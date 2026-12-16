@@ -51,6 +51,6 @@ Keep the existing pagination and add reference number, buyer company, invited-by
 - Test first submission creates one reference, resubmission preserves it, and unsubmitted drafts remain blank.
 - Test company, buyer, GSTIN and location mapping, including missing-value fallbacks.
 - Test comments include Existing Vendor history, omit sensitive event payloads and reject users without company access.
-- Browser-check Review, comments, empty comments, search and pagination.
+- Browser-check Compare opening the existing workbench below, comments, empty comments, search and pagination.
 - Confirm the New Vendor list and New Vendor registration workflow remain unchanged.
 - Document the additive migration and function/frontend deployment steps for the self-hosted Quality environment.
