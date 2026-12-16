@@ -2,7 +2,7 @@
 
 ## Goal
 
-Add a **View** action to the Existing Vendor Reconciliation queue and provide document preview and **Download** controls inside its **Documents** tab. Keep **Compare**, comments, reconciliation decisions, SAP/DMS synchronization and every New Vendor screen unchanged.
+Add the existing **View Details** action to the Existing Vendor Reconciliation queue and open the same **Vendor Details** dialog used on the other screens. Enable document preview and **Download** controls inside its existing **Documents** tab. Keep **Compare**, comments, reconciliation decisions, SAP/DMS synchronization and every New Vendor workflow unchanged.
 
 ## User Experience
 
