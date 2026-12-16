@@ -6,10 +6,10 @@ Add the existing **View Details** action to the Existing Vendor Reconciliation q
 
 ## User Experience
 
-- Add an eye-icon **View** button beside **Compare** and the comments icon for every visible reconciliation row.
-- Open a read-only **Existing Vendor Details** dialog using the same visual structure as the current Vendor Details dialog:
+- Add the same eye-icon **View Details** action used on the other screens beside **Compare** and the comments icon for every visible reconciliation row.
+- Open the existing read-only **Vendor Details** dialog—do not create a different dialog design:
   - **All Details** — buyer and invitation details, reference number, Existing Vendor Code, Existing Vendor Name, organization, address/contact, statutory, bank, classification, financial and other submitted registration information.
-  - **Documents** — uploaded Existing Vendor documents with file name, document type, size, upload date and current/previous status.
+  - **Documents** — the existing document list with file name, document type, size and upload date, populated from Existing Vendor documents.
   - **GST Compliance Report** — display information already saved with the Existing Vendor submission; do not trigger live KYC lookups or write New Vendor validation records.
 - Support both the full shared registration-form data and older revalidation records, showing `-` where information is unavailable.
 - Preserve Existing Vendor reconciliation protections, including masked bank values and read-only presentation.
@@ -24,15 +24,16 @@ Add the existing **View Details** action to the Existing Vendor Reconciliation q
 
 ## Technical Changes
 
-- Add an Existing Vendor review dialog and document-list component under `src/components/existing-vendor/`.
-- Connect the new View action in `ExistingVendorReconciliation.tsx` to the existing protected reconciliation `detail` action, which already enforces company-scoped `existing_vendor_reconciliation` access and returns the revalidation, documents and events.
-- Reuse the existing registration-data normalization and document-download helper where possible; add focused mapping helpers for the read-only view.
+- Extend the shared `VendorReviewDialog` with an explicit Existing Vendor data mode. Its default New Vendor path remains unchanged; Existing Vendor mode loads through the protected reconciliation `detail` action and maps the full/legacy revalidation data into the fields already used by this dialog.
+- Extend `VendorDocuments` with an explicit Existing Vendor document/bucket adapter rather than duplicating its design. The default continues querying New Vendor documents; Existing Vendor mode receives authorized `existing_vendor_documents` rows and uses `existing-vendor-documents` for preview/download.
+- Connect **View Details** in `ExistingVendorReconciliation.tsx` to the shared dialog with downloads enabled for this authorized reconciliation screen. Existing New Vendor callers retain their current download settings.
+- Reuse the existing registration-data normalization and document-download helper where possible; add focused mapping helpers and tests for the new adapter.
 - No database migration or new permission is required. Existing table, storage and function authorization remains the access boundary.
 
 ## Verification
 
 - Test full-form and legacy-data mapping, document labels, correct Existing Vendor bucket/file paths, download failure handling and unchanged comparison behavior.
-- In an authenticated preview, open **View**, inspect all tabs, preview available documents and download a real document; confirm the downloaded file is non-empty and has the expected name/type.
+- In an authenticated preview, click **View Details**, confirm it is the same Vendor Details dialog used elsewhere, inspect all tabs, preview available documents and download a real document; confirm the downloaded file is non-empty and has the expected name/type.
 - Confirm **Compare** still opens the same workbench below the table and comments remain unchanged.
 - Verify an unauthorized user cannot load the record or documents.
 - Run focused New Vendor regression checks and confirm the preview build has no errors.
