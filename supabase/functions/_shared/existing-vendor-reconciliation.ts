@@ -2,12 +2,12 @@ export const RECONCILIATION_FIELDS = ["legal_name", "trade_name", "pan", "gstin"
 export type ReconciliationField = typeof RECONCILIATION_FIELDS[number];
 
 const PATHS: Record<ReconciliationField, string[][]> = {
-  legal_name: [["legal_name"], ["legalName"], ["gst", "legalName"], ["pan", "holderName"]],
-  trade_name: [["trade_name"], ["tradeName"], ["gst", "tradeName"]],
+  legal_name: [["legal_name"], ["legalName"], ["name"], ["gst", "name"], ["gst", "legalName"], ["pan", "name"], ["pan", "holderName"]],
+  trade_name: [["trade_name"], ["tradeName"], ["gst", "trade_name"], ["gst", "tradeName"]],
   pan: [["pan"], ["pan", "number"], ["pan", "pan"]],
   gstin: [["gstin"], ["gst", "gstin"]],
-  msme_number: [["msme_number"], ["udyamNumber"], ["msme", "udyamNumber"]],
-  account_number: [["account_number"], ["accountNumber"], ["bank", "accountNumber"]],
+  msme_number: [["msme_number"], ["udyamNumber"], ["msme", "msme"], ["msme", "udyamNumber"]],
+  account_number: [["account_number"], ["accountNumber"], ["bank", "account"], ["bank", "accountNumber"]],
   ifsc_code: [["ifsc_code"], ["ifsc"], ["bank", "ifsc"]],
 };
 

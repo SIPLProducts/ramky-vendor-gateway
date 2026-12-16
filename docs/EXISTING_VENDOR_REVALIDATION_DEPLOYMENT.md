@@ -1,0 +1,148 @@
+# Existing Vendor KYC Revalidation — Deployment and Verification
+
+## What is included
+
+Process B is separate from New Vendor Onboarding. It adds:
+
+- New Vendor / Existing Vendor invitation sub-tabs, SAP vendor-code lookup, validity and per-invitation approval routing.
+- A token-protected `/revalidate-vendor` page with PAN, GST, MSME/Udyam and bank verification, draft saving, declaration and clarification-only editing.
+- Separate revalidation records, documents, approval progress and audit events. New-vendor `vendors` and `vendor_approval_progress` records are not changed by Process B.
+- User Management process filters, Role Permissions and Custom Roles tabs. Existing invitation access is inherited by both invitation processes; existing SAP Sync access is inherited by reconciliation until an administrator sets an explicit process permission.
+- Existing Vendor Approval queues using the shared buyer/company matrix, plus a reconciliation workbench with three-way comparison, mandatory discrepancy resolution and bank maker-checker review.
+- Manual SAP confirmation or configured SAP/DMS updates. HTTP success alone never marks a sync complete.
+
+## Automated self-hosted deployment
+
+Use the existing deployment workflow from the updated source checkout:
+
+```bash
+sudo PUBLIC_BASE_URL=https://your-portal.example bash scripts/selfhost/deploy-latest.sh
+```
+
+Deploy to Quality first. The script now:
+
+1. Copies and applies `drizzle/migrations/0006_add_existing_vendor_revalidation.sql` as `20261216020000_add_existing_vendor_revalidation.sql`.
+2. Creates the private `existing-vendor-documents` bucket through the local Storage API. Creation is idempotent; PDF, JPEG, PNG and WebP files are allowed.
+3. Syncs all function source and shared dependencies, verifies the new entrypoints and recreates the functions container.
+4. Builds and replaces the complete frontend `dist/`, including `index.html` and assets.
+
+The backend environment must already contain its service-role key and Kong port. The script reads them without printing them. Do not put credentials in source, tickets or chat.
+
+## Deployed database and storage objects
+
+The additive migration changes `vendor_invitations` only by adding optional Process B fields. Existing rows default to `new_vendor` and `standard_approval`.
+
+New tables:
+
+- `existing_vendor_revalidations`
+- `existing_vendor_documents`
+- `existing_vendor_approval_progress`
+- `existing_vendor_revalidation_events`
+- `sap_vendor_master_cache`
+
+New permission keys:
+
+- `vendor_invitations_new`
+- `vendor_invitations_existing`
+- `existing_vendor_reconciliation`
+
+The private bucket is `existing-vendor-documents`. Do not make it public. Its policies allow authenticated users to act only on revalidations visible under the process-access, tenant, ownership and editable-state rules.
+
+## Functions and shared dependencies
+
+Deploy the complete `supabase/functions/` directory with the normal script. The Process B entrypoints are:
+
+- `manage-existing-vendor-invitations`
+- `send-existing-vendor-invitation`
+- `claim-existing-vendor-invite`
+- `manage-existing-vendor-revalidation`
+- `list-existing-vendor-approvals`
+- `process-existing-vendor-approval`
+- `manage-existing-vendor-reconciliation`
+- `sync-existing-vendor-sap`
+- `sync-existing-vendor-dms`
+
+Required shared files include:
+
+- `_shared/existing-vendor.ts`
+- `_shared/existing-vendor-reconciliation.ts`
+- `_shared/sap-success.ts`
+- `_shared/approval-routing.ts`
+- `_shared/batched-query.ts`
+- `_shared/auth.ts`
+- `_shared/invoke-function.ts`
+
+Keep other existing functions and shared files. Test files do not need deployment.
+
+## Frontend routes and main files
+
+Routes:
+
+- Public secure link: `/revalidate-vendor?token=...`
+- Protected approvals: `/approvals/existing-vendor`
+- Protected reconciliation: `/sap/existing-vendor-reconciliation`
+
+Main additions and integrations:
+
+- `src/components/admin/ExistingVendorInvitations.tsx`
+- `src/components/admin/ExistingVendorAuditLogs.tsx`
+- `src/components/existing-vendor/RevalidationKycCard.tsx`
+- `src/components/existing-vendor/revalidationApi.ts`
+- `src/pages/ExistingVendorRevalidation.tsx`
+- `src/pages/ExistingVendorApprovals.tsx`
+- `src/pages/ExistingVendorReconciliation.tsx`
+- `src/lib/existingVendorReconciliation.ts`
+- `src/pages/AdminInvitations.tsx`
+- `src/pages/UserManagement.tsx`
+- `src/pages/RolePermissions.tsx`
+- `src/components/admin/CustomRolePermissionsMatrix.tsx`
+- `src/hooks/useScreenPermissions.tsx`
+- `src/pages/AuditLogs.tsx`
+- `src/components/layout/Sidebar.tsx`
+- `src/components/layout/MobileHeader.tsx`
+- `src/App.tsx`
+
+Replace the whole served `dist/`; copying only one hashed bundle leaves stale HTML or cached assets.
+
+## SAP, DMS and email configuration
+
+No live SAP vendor-master, update or DMS operation was available in the connected environment. Configure and test these exact active `sap_api_configs` names in Quality before Production:
+
+### `Existing Vendor Master`
+
+Used by invitation lookup and reconciliation refresh.
+
+- Set `base_url` and either `list_endpoint` or `endpoint_path`.
+- Configure the HTTP method, authentication, credentials and timeout.
+- Optional request fields support `{{sap_vendor_code}}`, `{{lifnr}}` and `{{tenant_id}}` templates. With no request fields, `key_field` is used, defaulting to `LIFNR`.
+- Direct mode sends configured Basic/Bearer credentials. Proxy mode uses the existing middleware `/sap/proxy` or `/api/sap/proxy` contract and requires the middleware URL and proxy secret.
+- The response must contain the requested SAP vendor code. Common `LIFNR`, `BP`, name, GSTIN, PAN and email response shapes are normalized and cached per tenant.
+
+### `Existing Vendor Update`
+
+Used only after reconciliation. It sends the SAP vendor code and fields whose accepted decisions are confirmed. Set `update_endpoint` or `endpoint_path`, method and authentication. A response must contain explicit SAP messages and every message must be type `S`; an empty, partial or error response fails closed.
+
+### `Existing Vendor DMS Update`
+
+Used after SAP update confirmation. Current PAN, GST and bank documents are uploaded individually as base64 content. Each document must receive explicit all-success SAP messages. Empty or error responses leave the record incomplete.
+
+Invitation email uses the existing `smtp_email_configs`: the inviter's sender configuration first, then the latest active fallback. Verify SMTP separately; invitation creation can succeed while email delivery reports an error.
+
+## Verification checklist
+
+1. Sign in with a role that previously had Vendor Invitations and SAP Sync access. Confirm New Vendor and Existing Vendor tabs and reconciliation access are present.
+2. In User Management, filter New Vendor and Existing Vendor access. In Role Permissions and Custom Roles, confirm inherited access and process sub-tabs. Change one explicit permission and confirm legacy fallback no longer overrides it.
+3. Create an Existing Vendor invitation using a real Quality SAP code. Confirm lookup data, validity, Direct to Reconciliation routing, email and secure link.
+4. Open the link in a fresh browser. Upload and verify real PAN, GST and bank documents; test MSME registered and not registered paths. Save a draft and reopen it.
+5. Confirm a failed replacement leaves the accepted document and verification untouched. Submit and verify status `reconciliation_pending`.
+6. Create a Standard Approval invitation. Confirm the shared matrix creates Buyer, SCM CO, SCM Head, Finance 1 and Finance 2 stages, skipping CEO Office when MSME is not registered. Approve in order with comments and verify reconciliation unlocks only at the end.
+7. In reconciliation, resolve every mismatch. Confirm bank acceptance requires a second reviewer. Test Request Clarification and verify only selected sections are editable by the vendor.
+8. Test manual SAP confirmation with a reference. Then test configured SAP and DMS updates against Quality, including empty and error responses; verify they do not show completed.
+9. Check Audit Logs → Existing Vendor for invitation, submission, approvals, clarification, reconciliation and sync events.
+10. Confirm New Vendor invitations, registration, approvals and SAP Sync still behave as before.
+
+## Verification completed and limits
+
+Focused browser checks used an isolated test account and stubbed KYC responses. They covered both routing modes, all four cards, draft/submit, five sequential approvals, comparison decisions, reconciliation and manual sync. The fictional records and six private uploads were deleted after the checks. Unit tests cover reconciliation normalization and fail-closed SAP/DMS responses; TypeScript compilation and the preview build passed.
+
+These checks do not prove live SAP master lookup, real KYC providers, SMTP delivery, automated SAP update, DMS transport or self-hosted Quality/Production behavior. Those remain environment verification steps; no real Production transaction was performed.

@@ -10,6 +10,14 @@ Deno.test("matching fields do not block reconciliation", () => {
   assertEquals(unresolvedReconciliationFields({ current_sap_snapshot: { pan: "ABCDE1234F" }, vendor_submitted_data: { pan: { number: "abcde1234f" } } }), []);
 });
 
+Deno.test("portal-shaped nested values reconcile consistently with the screen", () => {
+  const record = {
+    current_sap_snapshot: { legal_name: "Agent Test Existing Vendor", trade_name: "Agent Test Trade", account_number: "SBLNSTN15506" },
+    vendor_submitted_data: { gst: { name: "Agent Test Existing Vendor", trade_name: "Agent Test Trade" }, bank: { account: "SBLNSTN15506" } },
+  };
+  assertEquals(unresolvedReconciliationFields(record), []);
+});
+
 Deno.test("differences require confirmed decisions and bank maker-checker", () => {
   const base = { current_sap_snapshot: { account_number: "123456" }, vendor_submitted_data: { bank: { accountNumber: "789012" } } };
   assertEquals(unresolvedReconciliationFields(base), ["account_number"]);

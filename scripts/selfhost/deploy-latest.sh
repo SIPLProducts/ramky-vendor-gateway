@@ -218,6 +218,27 @@ elif [[ -z "${PUBLIC_BASE_URL:-}" ]]; then
   exit 1
 fi
 
+ensure_existing_vendor_bucket() {
+  local service_key kong_port response_code response_file
+  service_key=$(grep -E '^(SUPABASE_SERVICE_ROLE_KEY|SERVICE_ROLE_KEY)=' "$ENV_FILE" | head -n 1 | cut -d= -f2- || true)
+  kong_port=$(grep -E '^KONG_HTTP_PORT=' "$ENV_FILE" | head -n 1 | cut -d= -f2- || true)
+  [[ -n "$service_key" ]] || { echo "ERROR: service-role key is required for private bucket provisioning." >&2; exit 1; }
+  response_file=$(mktemp /tmp/existing-vendor-bucket.XXXXXX.json)
+  response_code=$(curl -sS -o "$response_file" -w '%{http_code}' \
+    -X POST "http://127.0.0.1:${kong_port:-8000}/storage/v1/bucket" \
+    -H "Authorization: Bearer $service_key" -H "apikey: $service_key" \
+    -H 'Content-Type: application/json' \
+    --data '{"id":"existing-vendor-documents","name":"existing-vendor-documents","public":false,"allowed_mime_types":["application/pdf","image/jpeg","image/png","image/webp"]}')
+  if [[ "$response_code" != "200" && "$response_code" != "201" && "$response_code" != "409" ]]; then
+    echo "ERROR: could not provision existing-vendor-documents bucket (HTTP $response_code)." >&2
+    cat "$response_file" >&2
+    rm -f "$response_file"
+    exit 1
+  fi
+  rm -f "$response_file"
+  echo "   existing-vendor-documents private bucket ready"
+}
+
 # ---------- 1. Migrations ----------
 if [[ $SKIP_MIG -eq 0 && -d "$SOURCE_DIR/supabase/migrations" ]]; then
   echo ">> Syncing SQL migrations -> $MIG_DIR"
@@ -241,6 +262,14 @@ if [[ $SKIP_MIG -eq 0 && -d "$SOURCE_DIR/supabase/migrations" ]]; then
     exit 1
   fi
 
+  EXISTING_VENDOR_MIGRATION="$SOURCE_DIR/drizzle/migrations/0006_add_existing_vendor_revalidation.sql"
+  if [[ -f "$EXISTING_VENDOR_MIGRATION" ]]; then
+    cp -f "$EXISTING_VENDOR_MIGRATION" "$MIG_DIR/20261216020000_add_existing_vendor_revalidation.sql"
+  else
+    echo "ERROR: required Existing Vendor Revalidation migration is missing from the source checkout." >&2
+    exit 1
+  fi
+
   RUNNER="$APP_ROOT/run-migrations.sh"
   # Always refresh the runner so deployment fixes are not hidden by an older copy.
   cp -f "$SOURCE_DIR/scripts/selfhost/run-migrations.sh" "$RUNNER"
@@ -248,6 +277,8 @@ if [[ $SKIP_MIG -eq 0 && -d "$SOURCE_DIR/supabase/migrations" ]]; then
   bash "$RUNNER"
 fi
 
+echo ">> Provisioning Existing Vendor Revalidation private storage"
+ensure_existing_vendor_bucket
 echo ">> Verifying required approval-flow schema"
 verify_ceo_skip_schema
 echo ">> Verifying KYC/OCR database readiness"
@@ -269,6 +300,15 @@ if [[ $SKIP_FN -eq 0 && -d "$SOURCE_DIR/supabase/functions" ]]; then
   verify_function_entrypoint "upload-vendor-document"
   verify_function_entrypoint "kyc-api-execute"
   verify_function_entrypoint "log-login-attempt"
+  verify_function_entrypoint "manage-existing-vendor-invitations"
+  verify_function_entrypoint "send-existing-vendor-invitation"
+  verify_function_entrypoint "claim-existing-vendor-invite"
+  verify_function_entrypoint "manage-existing-vendor-revalidation"
+  verify_function_entrypoint "list-existing-vendor-approvals"
+  verify_function_entrypoint "process-existing-vendor-approval"
+  verify_function_entrypoint "manage-existing-vendor-reconciliation"
+  verify_function_entrypoint "sync-existing-vendor-sap"
+  verify_function_entrypoint "sync-existing-vendor-dms"
   echo ">> Verifying password-reset direct portal link guard"
   grep -q "password-reset-direct-portal-v2" "$FN_DST/send-password-reset/index.ts" \
     && echo "   password-reset direct portal link guard found" \

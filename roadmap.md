@@ -1,10 +1,11 @@
 # Roadmap
 
-- [ ] Add isolated existing-vendor schema, private storage policies and inherited process permissions.
-- [ ] Add New Vendor/Existing Vendor invitation tabs, SAP lookup and per-invitation approval routing.
-- [ ] Add the standalone vendor KYC revalidation page with draft, verification and submission.
-- [ ] Add User Management process access, separate approval queues and the SAP reconciliation workbench.
-- [ ] Run focused regressions, deploy connected functions and document self-hosted rollout; live Quality SAP verification remains dependent on an available destination.
+- [x] Add isolated existing-vendor schema, private storage policies and inherited process permissions.
+- [x] Add New Vendor/Existing Vendor invitation tabs, SAP lookup and per-invitation approval routing.
+- [x] Add the standalone vendor KYC revalidation page with draft, verification and submission.
+- [x] Add User Management process access, separate approval queues and the SAP reconciliation workbench.
+- [x] Run focused regressions, deploy connected functions, automate private-bucket provisioning and document self-hosted rollout in docs/EXISTING_VENDOR_REVALIDATION_DEPLOYMENT.md.
+- [ ] Verify Existing Vendor Revalidation with live Quality SAP/KYC/SMTP/DMS and deploy to self-hosted Quality/Production; blocked by unavailable destinations and server access.
 
 - [x] Pin the Finance queue SDK to a release exporting CORS; 2 real-runtime startup/auth tests and 12 approval/query regressions passed, connected function deployed and responded 401 (not startup 502), preview build OK, and Production asset checks documented. Production deployment/account verification remains blocked below.
 
