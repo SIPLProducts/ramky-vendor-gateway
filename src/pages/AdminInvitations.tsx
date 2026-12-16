@@ -69,7 +69,6 @@ import { z } from 'zod';
 import Swal from 'sweetalert2';
 import { DataTablePagination } from '@/components/ui/data-table-pagination';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { ExistingVendorInvitations } from '@/components/admin/ExistingVendorInvitations';
 import { useScreenPermissions } from '@/hooks/useScreenPermissions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -741,37 +740,24 @@ export default function AdminInvitations() {
           </Button>}
 
           {processTab === 'existing' ? (
-            canExistingVendor && <Button className="gap-2" onClick={() => setIsExistingDialogOpen(true)}><Plus className="h-4 w-4" />New Invitation</Button>
+            canExistingVendor && <Button className="gap-2" onClick={() => setIsExistingDialogOpen(true)}><Plus className="h-4 w-4" />Existing Vendor Invitation</Button>
           ) : !canNewVendor ? null : (
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
               <Button className="gap-2">
                 <Plus className="h-4 w-4" />
-                New Invitation
+                New Vendor Invitation
               </Button>
             </DialogTrigger>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Create Vendor Invitation</DialogTitle>
+              <DialogTitle>Create New Vendor Invitation</DialogTitle>
               <DialogDescription>
                 Send a registration link to a new vendor.
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label>Vendor Type</Label>
-                <RadioGroup value="new_vendor" onValueChange={(value) => {
-                  if (value === 'existing_vendor') {
-                    setIsDialogOpen(false);
-                    setProcessTab('existing');
-                    setIsExistingDialogOpen(true);
-                  }
-                }} className="grid sm:grid-cols-2 gap-3">
-                  <Label className="flex items-center gap-2 border rounded-lg p-3 cursor-pointer border-primary bg-primary/5"><RadioGroupItem value="new_vendor" />New Vendor Onboarding</Label>
-                  <Label className="flex items-center gap-2 border rounded-lg p-3 cursor-pointer"><RadioGroupItem value="existing_vendor" />Existing Vendor (KYC Revalidation)</Label>
-                </RadioGroup>
-              </div>
               <div className="space-y-2">
                 <Label htmlFor="vendor-name">Vendor Name</Label>
                 <Input
@@ -1208,11 +1194,6 @@ export default function AdminInvitations() {
           defaultTenantId={effectiveTenantId || ''}
           dialogOpen={isExistingDialogOpen}
           onDialogOpenChange={setIsExistingDialogOpen}
-          onSwitchNew={() => {
-            setIsExistingDialogOpen(false);
-            setProcessTab('new');
-            setIsDialogOpen(true);
-          }}
         />
       ) : null}
 

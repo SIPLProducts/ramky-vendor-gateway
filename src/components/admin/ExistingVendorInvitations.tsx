@@ -7,7 +7,6 @@ import { ApiLoader, InlineSpinner } from '@/components/common/ApiLoader';
 import { PaginatedRecords } from '@/components/ui/paginated-records';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { TenantCombobox } from '@/components/admin/TenantCombobox';
@@ -27,12 +26,11 @@ type Props = {
   defaultTenantId: string;
   dialogOpen: boolean;
   onDialogOpenChange: (open: boolean) => void;
-  onSwitchNew: () => void;
 };
 
 const statusLabel = (status?: string) => String(status || 'invited').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
-export function ExistingVendorInvitations({ allowedTenants, activeTenantId, defaultTenantId, dialogOpen, onDialogOpenChange, onSwitchNew }: Props) {
+export function ExistingVendorInvitations({ allowedTenants, activeTenantId, defaultTenantId, dialogOpen, onDialogOpenChange }: Props) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
@@ -145,9 +143,8 @@ export function ExistingVendorInvitations({ allowedTenants, activeTenantId, defa
 
       <Dialog open={dialogOpen} onOpenChange={onDialogOpenChange}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Create Vendor Invitation</DialogTitle><DialogDescription>Choose the vendor process and send a secure invitation.</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>Create Existing Vendor Invitation</DialogTitle><DialogDescription>Send a secure KYC revalidation invitation to an existing vendor.</DialogDescription></DialogHeader>
           <div className="space-y-5 py-2">
-            <div className="space-y-2"><Label>Vendor Type</Label><RadioGroup value="existing_vendor" onValueChange={(value) => value === 'new_vendor' && onSwitchNew()} className="grid sm:grid-cols-2 gap-3"><Label className="flex items-center gap-2 border rounded-lg p-3 cursor-pointer"><RadioGroupItem value="new_vendor" />New Vendor Onboarding</Label><Label className="flex items-center gap-2 border rounded-lg p-3 cursor-pointer border-primary bg-primary/5"><RadioGroupItem value="existing_vendor" />Existing Vendor (KYC Revalidation)</Label></RadioGroup></div>
             <div className="space-y-2"><Label>Company</Label><TenantCombobox tenants={allowedTenants} value={tenantId || null} onChange={(id) => { setTenantId(id || ''); setMaster(null); }} placeholder="Select A Company" className="w-full" /></div>
             <div className="space-y-2"><Label htmlFor="existing-sap-code">SAP Vendor Code</Label><div className="flex gap-2"><Input id="existing-sap-code" value={sapVendorCode} onChange={(e) => { setSapVendorCode(e.target.value); setMaster(null); }} placeholder="Enter Exact SAP Vendor Code" /><Button type="button" variant="outline" onClick={() => lookup.mutate()} disabled={lookup.isPending}>{lookup.isPending ? <InlineSpinner /> : <Search className="h-4 w-4 mr-2" />}Lookup</Button></div></div>
             {lookupWarning && <Alert><AlertDescription>{lookupWarning}</AlertDescription></Alert>}
