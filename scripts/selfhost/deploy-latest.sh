@@ -286,6 +286,14 @@ if [[ $SKIP_MIG -eq 0 && -d "$SOURCE_DIR/supabase/migrations" ]]; then
     exit 1
   fi
 
+  EXISTING_REFERENCES_MIGRATION="$SOURCE_DIR/drizzle/migrations/0009_add_existing_vendor_submission_references.sql"
+  if [[ -f "$EXISTING_REFERENCES_MIGRATION" ]]; then
+    cp -f "$EXISTING_REFERENCES_MIGRATION" "$MIG_DIR/20261216101500_add_existing_vendor_submission_references.sql"
+  else
+    echo "ERROR: required Existing Vendor submission reference migration is missing." >&2
+    exit 1
+  fi
+
   RUNNER="$APP_ROOT/run-migrations.sh"
   # Always refresh the runner so deployment fixes are not hidden by an older copy.
   cp -f "$SOURCE_DIR/scripts/selfhost/run-migrations.sh" "$RUNNER"

@@ -1,6 +1,8 @@
 import { requireAuthenticatedUser, authErrorResponse } from "../_shared/auth.ts";
 import { corsHeaders, json, adminClient, requireScreen, hasScreen, lookupSapVendorMaster, addExistingVendorEvent } from "../_shared/existing-vendor.ts";
 import { RECONCILIATION_FIELDS, unresolvedReconciliationFields } from "../_shared/existing-vendor-reconciliation.ts";
+import { readInBatches } from "../_shared/batched-query.ts";
+import { existingQueueDisplay, mergeExistingComments } from "../_shared/existing-vendor-queue.ts";
 
 const queueStatuses = ["reconciliation_pending", "under_review", "clarification_pending", "reconciled", "synced_to_sap", "completed"];
 const secondReviewFields = new Set(["account_number", "ifsc_code"]);
@@ -16,14 +18,49 @@ Deno.serve(async (req) => {
 
     if (action === "list") {
       const { data: items, error } = await admin.from("existing_vendor_revalidations")
-        .select("id,tenant_id,sap_vendor_code,bp_number,vendor_name,company_code,approval_mode,status,current_stage,submitted_at,reconciled_at,synced_to_sap_at,dms_synced_at,updated_at")
+        .select("id,invitation_id,tenant_id,buyer_user_id,created_by,sap_vendor_code,bp_number,vendor_name,existing_vendor_code,existing_vendor_name,company_code,reference_number,approval_mode,status,current_stage,submitted_at,reconciled_at,synced_to_sap_at,dms_synced_at,updated_at,vendor_submitted_data,current_sap_snapshot,sap_master_snapshot")
         .in("status", queueStatuses).order("updated_at", { ascending: false }).range(0, 999);
       if (error) throw new Error(error.message);
       const visible = [];
       for (const item of items ?? []) {
         if (await hasScreen(admin, auth.userId, "existing_vendor_reconciliation", item.tenant_id)) visible.push(item);
       }
-      return json({ items: visible });
+      const tenantIds = visible.map((item) => item.tenant_id).filter(Boolean);
+      const invitationIds = visible.map((item) => item.invitation_id).filter(Boolean);
+      const [tenants, invitations] = await Promise.all([
+        readInBatches<any>(tenantIds, (batch, from, to) => admin.from("tenants").select("id,name").in("id", batch).range(from, to)),
+        readInBatches<any>(invitationIds, (batch, from, to) => admin.from("vendor_invitations").select("id,created_by").in("id", batch).range(from, to)),
+      ]);
+      const tenantMap = new Map(tenants.map((tenant) => [tenant.id, tenant]));
+      const invitationMap = new Map(invitations.map((invitation) => [invitation.id, invitation]));
+      const buyerIds = visible.map((item: any) => invitationMap.get(item.invitation_id)?.created_by || item.buyer_user_id || item.created_by).filter(Boolean);
+      const profiles = await readInBatches<any>(buyerIds, (batch, from, to) => admin.from("profiles").select("id,full_name,email").in("id", batch).range(from, to));
+      const profileMap = new Map(profiles.map((profile) => [profile.id, profile]));
+      const queueItems = visible.map((item: any) => {
+        const invitedBy = invitationMap.get(item.invitation_id)?.created_by || item.buyer_user_id || item.created_by;
+        const display = existingQueueDisplay(item, tenantMap.get(item.tenant_id)?.name, profileMap.get(invitedBy));
+        return {
+          id: item.id,
+          tenant_id: item.tenant_id,
+          sap_vendor_code: item.sap_vendor_code,
+          bp_number: item.bp_number,
+          vendor_name: item.existing_vendor_name || item.vendor_name,
+          existing_vendor_code: item.existing_vendor_code,
+          existing_vendor_name: item.existing_vendor_name,
+          company_code: item.company_code,
+          reference_number: item.reference_number,
+          approval_mode: item.approval_mode,
+          status: item.status,
+          current_stage: item.current_stage,
+          submitted_at: item.submitted_at,
+          reconciled_at: item.reconciled_at,
+          synced_to_sap_at: item.synced_to_sap_at,
+          dms_synced_at: item.dms_synced_at,
+          updated_at: item.updated_at,
+          ...display,
+        };
+      });
+      return json({ items: queueItems });
     }
 
     const id = String(body.id || "");
@@ -32,6 +69,18 @@ Deno.serve(async (req) => {
     if (error) throw new Error(error.message);
     if (!revalidation) return json({ error: "Revalidation not found." }, 404);
     await requireScreen(admin, auth.userId, "existing_vendor_reconciliation", revalidation.tenant_id);
+
+    if (action === "comments") {
+      const [{ data: approvals, error: approvalsError }, { data: events, error: eventsError }] = await Promise.all([
+        admin.from("existing_vendor_approval_progress").select("id,level_number,stage,status,comments,acted_by,acted_at,created_at").eq("revalidation_id", id).order("acted_at", { ascending: false }),
+        admin.from("existing_vendor_revalidation_events").select("id,action,stage,comments,acted_by,created_at").eq("revalidation_id", id).order("created_at", { ascending: false }).limit(500),
+      ]);
+      if (approvalsError) throw new Error(approvalsError.message);
+      if (eventsError) throw new Error(eventsError.message);
+      const actorIds = [...(approvals ?? []), ...(events ?? [])].map((row: any) => row.acted_by).filter(Boolean);
+      const profiles = await readInBatches<any>(actorIds, (batch, from, to) => admin.from("profiles").select("id,full_name,email").in("id", batch).range(from, to));
+      return json({ items: mergeExistingComments(approvals ?? [], events ?? [], profiles) });
+    }
 
     if (action === "detail") {
       const [{ data: documents, error: documentsError }, { data: events, error: eventsError }] = await Promise.all([

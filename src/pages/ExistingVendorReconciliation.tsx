@@ -10,6 +10,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { FIELDS, LABELS, compareField, displayValue, sourceValue, kycValue, reconciliationReadiness, type Field, type Revalidation } from '@/lib/existingVendorReconciliation';
 import { ApiLoader } from '@/components/common/ApiLoader';
 import { formatDateTime } from '@/lib/dateFormat';
+import { MessageSquare } from 'lucide-react';
+import { ExistingVendorCommentsDialog } from '@/components/existing-vendor/ExistingVendorCommentsDialog';
 
 type Document = { id: string; document_type: string; file_path: string; is_current?: boolean };
 type Event = { id: string; action: string; created_at: string; from_status?: string; to_status?: string };
@@ -34,23 +36,43 @@ function Failure({ retry }: { retry: () => void }) {
 export default function ExistingVendorReconciliation() {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
+  const [commentsFor, setCommentsFor] = useState<string | null>(null);
   const queue = useQuery({ queryKey: ['existing-vendor-reconciliation', 'list'], queryFn: async () => {
     const result = await request<{ items: Revalidation[] }>('list');
     if (!Array.isArray(result.items)) throw new Error('Invalid Queue Response');
     return result.items;
   } });
-  const filtered = (queue.data ?? []).filter(r => [r.vendor_name, r.sap_vendor_code, r.bp_number, r.status].some(v => v?.toLowerCase().includes(search.trim().toLowerCase())));
+  const filtered = (queue.data ?? []).filter(r => [r.vendor_name, r.sap_vendor_code, r.bp_number, r.status, r.reference_number, r.buyer_company, r.invited_by_name, r.invited_by_email, r.gstin, r.location].some(v => v?.toLowerCase().includes(search.trim().toLowerCase())));
+  const commentsRecord = (queue.data ?? []).find(r => r.id === commentsFor) || null;
   return <main className="space-y-6 p-6 text-foreground">
     <header><h1 className="text-2xl font-semibold">Existing Vendor Reconciliation</h1><p className="text-muted-foreground">Compare Vendor Changes, Resolve Differences, And Record Manual SAP Sync.</p></header>
     <Card><CardHeader><CardTitle>Reconciliation Queue</CardTitle></CardHeader><CardContent className="space-y-4">
-      <label className="block space-y-2"><span>Search Vendors</span><Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Vendor Name, SAP Code, BP Number, Or Status" /></label>
+      <label className="block space-y-2"><span>Search Vendors</span><Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Vendor, Reference, Buyer, SAP Code, GSTIN Or Status" /></label>
       <Button variant="outline" disabled={queue.isFetching} onClick={() => void queue.refetch()}>Refresh Queue</Button>
       {queue.isPending ? <ApiLoader label="Loading Reconciliation Queue…" /> : queue.isError ? <Failure retry={() => void queue.refetch()} /> : !filtered.length ? <p role="status">{search ? 'No Vendors Match Your Search.' : 'No Vendors Awaiting Reconciliation.'}</p> : <>
         <p className="text-sm text-muted-foreground">{filtered.length} Records</p>
-        <PaginatedRecords items={filtered} resetKey={search}>{items => <Table><TableHeader><TableRow>{['Vendor', 'SAP Vendor Code', 'BP Number', 'Status', 'Action'].map(h => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader><TableBody>{items.map(r => <TableRow key={r.id}><TableCell>{r.vendor_name || 'Unnamed Vendor'}</TableCell><TableCell>{r.sap_vendor_code || '—'}</TableCell><TableCell>{r.bp_number || '—'}</TableCell><TableCell>{statusLabel(r.status)}</TableCell><TableCell><Button variant={selected === r.id ? 'default' : 'outline'} aria-pressed={selected === r.id} onClick={() => setSelected(r.id)}>Review<span className="sr-only"> {r.vendor_name || r.sap_vendor_code}</span></Button></TableCell></TableRow>)}</TableBody></Table>}</PaginatedRecords>
+        <PaginatedRecords items={filtered} resetKey={search}>{items => <div className="overflow-x-auto rounded-md border"><Table><TableHeader><TableRow>{['Buyer Company', 'Invited By', 'Vendor', 'Reference Number', 'GSTIN', 'Location', 'SAP Vendor Code', 'BP Number', 'Status', 'Actions'].map(h => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader><TableBody>{items.map(r => <TableRow key={r.id}>
+          <TableCell>{r.buyer_company || '—'}</TableCell>
+          <TableCell><div>{r.invited_by_name || '—'}</div>{r.invited_by_email && r.invited_by_email !== r.invited_by_name && <div className="text-xs text-muted-foreground">{r.invited_by_email}</div>}</TableCell>
+          <TableCell className="font-medium">{r.vendor_name || 'Unnamed Vendor'}</TableCell>
+          <TableCell className="font-mono text-sm">{r.reference_number || '—'}</TableCell>
+          <TableCell className="font-mono text-sm">{r.gstin || '—'}</TableCell>
+          <TableCell>{r.location || '—'}</TableCell>
+          <TableCell>{r.sap_vendor_code || '—'}</TableCell>
+          <TableCell>{r.bp_number || '—'}</TableCell>
+          <TableCell>{statusLabel(r.status)}</TableCell>
+          <TableCell><div className="flex items-center justify-end gap-1"><Button variant={selected === r.id ? 'default' : 'outline'} aria-pressed={selected === r.id} onClick={() => setSelected(r.id)}>Compare<span className="sr-only"> {r.vendor_name || r.sap_vendor_code}</span></Button><Button variant="ghost" size="icon" title="Comments" aria-label={`Comments ${r.vendor_name || r.sap_vendor_code}`} onClick={() => setCommentsFor(r.id)}><MessageSquare className="h-4 w-4" /></Button></div></TableCell>
+        </TableRow>)}</TableBody></Table></div>}</PaginatedRecords>
       </>}
     </CardContent></Card>
     {selected && <Workbench key={selected} id={selected} close={() => setSelected(null)} />}
+    <ExistingVendorCommentsDialog
+      open={!!commentsFor}
+      onOpenChange={(open) => { if (!open) setCommentsFor(null); }}
+      revalidationId={commentsFor}
+      vendorName={commentsRecord?.vendor_name}
+      referenceNumber={commentsRecord?.reference_number}
+    />
   </main>;
 }
 function Workbench({ id, close }: { id: string; close: () => void }) {

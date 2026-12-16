@@ -5,6 +5,8 @@ export type Values = Partial<Record<Field, unknown>> & Record<string, any>;
 export interface Decision { decision: 'accept_vendor' | 'retain_sap'; status?: string }
 export interface Revalidation {
   id: string; vendor_name?: string; sap_vendor_code?: string; bp_number?: string; status: string;
+  reference_number?: string | null; buyer_company?: string | null; invited_by_name?: string | null;
+  invited_by_email?: string | null; gstin?: string | null; location?: string | null;
   sap_master_snapshot: Values; current_sap_snapshot: Values; vendor_submitted_data: Values;
   kyc_api_results: Record<string, any>;
   reconciliation_decisions: Partial<Record<Field, Decision>>; clarification_fields?: string[];

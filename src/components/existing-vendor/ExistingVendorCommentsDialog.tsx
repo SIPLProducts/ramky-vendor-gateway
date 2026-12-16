@@ -27,7 +27,7 @@ type Props = {
   referenceNumber?: string | null;
 };
 
-const humanize = (value: string) => value.replace(/_/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
+const humanize = (value: string) => value.toLowerCase().replace(/_/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
 const stageLabel = (row: ExistingComment) => ['SUBMISSION', 'RECONCILIATION'].includes(row.stage || '')
   ? humanize(row.stage!)
   : formatStageLevelHistory(row.stage || '', row.level_number ?? 0);

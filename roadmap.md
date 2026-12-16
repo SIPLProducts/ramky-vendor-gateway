@@ -1,6 +1,6 @@
 # Roadmap
 
-- [ ] Add Existing Vendor Reconciliation buyer/reference/GSTIN/location columns, Compare action and protected comments history; verify reference generation and New Vendor isolation, then deploy and document self-hosted rollout.
+- [x] Add Existing Vendor Reconciliation buyer/reference/GSTIN/location columns, Compare action and protected comments history. Applied first-submission locked references and backfill, deployed reconciliation, passed 33 focused tests, and verified real isolated columns/search/Compare/populated/empty comments plus denied access; all test data was removed and self-hosted rollout was documented.
 
 - [x] Reuse the full Vendor Registration Form for Existing Vendor Invitation and Create Vendor, with auto-populated existing_vendor_code/existing_vendor_name, separate revalidation storage and unchanged New Vendor behavior. Applied schema, deployed four connected functions, passed 45 focused tests, verified a real isolated on-behalf save/reload/submit to reconciliation_pending with four private documents and stored identity values, then removed all test records/files; controlled invitation and New Vendor browser checks passed with no page errors.
 
