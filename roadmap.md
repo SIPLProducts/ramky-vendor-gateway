@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Change shared Aadhaar linkage display to Not verified unless confirmed and use PAN-aware upload labels. Passed 17 PAN/document-retention tests and controlled Chromium checks for saved false/null/true and non-P PANs with progression enabled; build OK. Saved data and workflow rules unchanged. Self-hosted deployment awaits the user's rollout.
+
 - [x] Temporarily pause all Existing Vendor screens, direct links, server actions and document writes; preserve records/permissions. Passed 47 focused tests, controlled signed-in desktop/mobile checks and live 503 checks on all nine functions. Closed generic New Vendor token/on-behalf bypass, deployed the generic claim guard, and documented self-hosted rollout. Quality/Production rollout still requires server access.
 
 - [x] Add the shared View Details dialog to Existing Vendor Reconciliation, using Process B data/storage and per-document preview/download. Passed 23 focused tests; verified all tabs, real 36,474-byte PDF download, Compare/comments, denied detail/file access and unchanged populated New Vendor dialog/download permissions. Removed all temporary access and documented frontend-only self-hosted rollout.

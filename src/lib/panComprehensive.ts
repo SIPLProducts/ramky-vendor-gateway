@@ -9,7 +9,7 @@ export function formatPanStatus(status: string | null | undefined): string {
 
 export function formatAadhaarLinked(linked: boolean | null | undefined): string {
   if (linked === true) return 'Aadhaar Linked with PAN';
-  return 'Aadhaar Not Linked with PAN';
+  return 'Not verified';
 }
 
 /** Display-only: Aadhaar linkage applies to individual PANs (4th char 'P'); others show N/A. */

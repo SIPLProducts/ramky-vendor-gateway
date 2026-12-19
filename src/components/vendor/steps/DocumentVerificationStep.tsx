@@ -34,7 +34,7 @@ import { ManualEntryFallbackDialog } from "@/components/vendor/kyc/ManualEntryFa
 import { Badge } from "@/components/ui/badge";
 import { FileUpload } from "@/components/vendor/FileUpload";
 import { supabase } from "@/integrations/supabase/client";
-import { formatPanStatus, formatAadhaarLinked } from "@/lib/panComprehensive";
+import { formatPanStatus, formatAadhaarLinkedForPan } from "@/lib/panComprehensive";
 import { downloadTemplate } from "@/lib/downloadTemplate";
 import { BANK_ACCOUNT_ERROR, isValidBankAccount, normalizeBankAccount } from "@/lib/bankAccount";
 
@@ -2801,7 +2801,7 @@ export function DocumentVerificationStep({
                           })()}
                           {(() => {
                             const comprehensive = extractPanComprehensiveFields({ data: panDoc.ocrData, raw: { data: panApi } });
-                            const linkedLabel = formatAadhaarLinked(comprehensive.aadhaarLinked);
+                            const linkedLabel = formatAadhaarLinkedForPan(panDoc.ocrData?.pan_number, comprehensive.aadhaarLinked);
                             return (
                               <EditableOcrField
                                 label="Is Aadhaar Linked"
