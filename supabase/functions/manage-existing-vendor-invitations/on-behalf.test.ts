@@ -1,4 +1,6 @@
 import { expect, mock, test } from 'bun:test';
+// Exercise retained workflows with the temporary pause explicitly lifted in this isolated test.
+mock.module('../_shared/existing-vendor-availability.ts', () => ({ existingVendorPauseResponse: () => null }));
 
 let handler: (req: Request) => Promise<Response>;
 let sent = 0;

@@ -1,5 +1,7 @@
 # Project Architecture Rules
 
+- Gate the Existing Vendor extension with matching frontend/server availability controls and reversible bucket-specific write restrictions; preserve code, records and permission rows so temporary pauses never alter New Vendor behavior.
+
 - Keep `vendors.credit_period_expected` as a deprecated legacy column; active application flows must not read or write it, preserving historical data without destructive migrations.
 - Enforce Material Group for Vendors in both user interfaces and server-side buyer approval functions; Vendor Category remains optional.
 - Use the shared checked function-invocation helper for server-side email calls so nested failures retain their safe response message.

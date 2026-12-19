@@ -1,3 +1,4 @@
+import { isAvailableScreen } from '@/lib/existingVendorAvailability';
 import { FileSpreadsheet } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
@@ -83,7 +84,7 @@ export function MobileHeader({ userName, userRole, onSignOut }: MobileHeaderProp
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const { can, loading: permsLoading } = useScreenPermissions();
-  const visibleNavItems = permsLoading ? [] : drawerNavItems.filter((i) => i.anyScreenKeys ? i.anyScreenKeys.some((key) => can(key)) : can(i.screenKey));
+  const visibleNavItems = permsLoading ? [] : drawerNavItems.filter((i) => isAvailableScreen(i.screenKey) && (i.anyScreenKeys ? i.anyScreenKeys.some((key) => can(key)) : can(i.screenKey)));
   const {
     myTenants, activeTenantId, setActiveTenantId,
     isSuperAdmin, isCrossTenantReviewer, isScmManager,

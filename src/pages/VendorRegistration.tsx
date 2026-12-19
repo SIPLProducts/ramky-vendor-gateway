@@ -1,3 +1,7 @@
+import { functionErrorMessage } from '@/lib/functionErrors';
+import { EXISTING_VENDOR_PAUSE_MESSAGE } from '@/lib/existingVendorAvailability';
+import { EXISTING_VENDOR_ENABLED } from '@/lib/existingVendorAvailability';
+import { ExistingVendorPaused } from '@/components/existing-vendor/ExistingVendorPaused';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
@@ -135,7 +139,38 @@ interface VendorRegistrationProps {
   onExistingRevalidationChange?: (response: RevalidationResponse) => void;
 }
 
-export default function VendorRegistration({
+export default function VendorRegistration(props: VendorRegistrationProps) {
+  const [params] = useSearchParams();
+  const token = params.get('token');
+  const invitationId = params.get('onBehalfOf');
+  const needsProcessCheck = props.registrationMode !== 'existing' && !!(token || invitationId);
+  const check = useQuery({
+    queryKey: ['registration-invitation-process', token, invitationId],
+    enabled: needsProcessCheck,
+    retry: false,
+    queryFn: async () => {
+      if (invitationId) {
+        const { data, error } = await supabase.from('vendor_invitations').select('onboarding_type').eq('id', invitationId).maybeSingle();
+        if (error || !data) throw new Error('On-behalf invitation not found or you do not have access.');
+        return data.onboarding_type === 'existing_vendor' ? 'existing' : 'new';
+      }
+      const { data, error } = await supabase.functions.invoke('claim-vendor-invite', { body: { token, checkOnly: true, attempt: 2 } });
+      if (error || data?.error) {
+        const message = await functionErrorMessage(error, data);
+        if (message === EXISTING_VENDOR_PAUSE_MESSAGE) return 'existing';
+        throw new Error(message);
+      }
+      if (data?.onboarding_type !== 'new_vendor') throw new Error('Unable to verify the invitation process.');
+      return 'new';
+    },
+  });
+  if ((!EXISTING_VENDOR_ENABLED && props.registrationMode === 'existing') || (needsProcessCheck && check.data === 'existing')) return <ExistingVendorPaused />;
+  if (needsProcessCheck && check.isPending) return <div role="status" className="p-6">Checking invitation…</div>;
+  if (needsProcessCheck && check.error) return <div role="alert" className="p-6">{check.error.message}</div>;
+  return <VendorRegistrationContent {...props} />;
+}
+
+function VendorRegistrationContent({
   registrationMode = 'new',
   existingRevalidation = null,
   existingAccessToken = '',

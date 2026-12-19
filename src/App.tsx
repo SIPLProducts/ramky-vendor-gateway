@@ -1,3 +1,5 @@
+import { EXISTING_VENDOR_ENABLED } from '@/lib/existingVendorAvailability';
+import { ExistingVendorPaused } from '@/components/existing-vendor/ExistingVendorPaused';
 import { GlobalApiProgress } from "@/components/common/GlobalApiProgress";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -77,7 +79,7 @@ const App = () => (
             <Route path="/vendor/invite/accept" element={<VendorInviteAccept />} />
             <Route path="/vendor/invite/callback" element={<VendorInviteCallback />} />
           <Route path="/vendor/registration" element={<VendorRegistration />} />
-          <Route path="/revalidate-vendor" element={<ExistingVendorRevalidation />} />
+          <Route path="/revalidate-vendor" element={EXISTING_VENDOR_ENABLED ? <ExistingVendorRevalidation /> : <ExistingVendorPaused />} />
           <Route path="/install" element={<Install />} />
             
 
@@ -90,8 +92,8 @@ const App = () => (
                 <Route path="/finance/review" element={<FinanceReview />} />
                 <Route path="/purchase/approval" element={<PurchaseApproval />} />
                 <Route path="/sap/sync" element={<SAPSync />} />
-                <Route path="/sap/existing-vendor-reconciliation" element={<ExistingVendorReconciliation />} />
-                <Route path="/approvals/existing-vendor" element={<ExistingVendorApprovals />} />
+                <Route path="/sap/existing-vendor-reconciliation" element={EXISTING_VENDOR_ENABLED ? <ExistingVendorReconciliation /> : <ExistingVendorPaused />} />
+                <Route path="/approvals/existing-vendor" element={EXISTING_VENDOR_ENABLED ? <ExistingVendorApprovals /> : <ExistingVendorPaused />} />
                 <Route path="/sap/api-settings" element={<SapApiSettings />} />
                 <Route path="/sap/api-settings/:configId" element={<SapApiConfigEdit />} />
                 <Route path="/admin/kyc-api-settings" element={<KycApiSettings />} />

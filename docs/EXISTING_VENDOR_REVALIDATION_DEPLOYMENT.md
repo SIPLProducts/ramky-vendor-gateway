@@ -1,5 +1,16 @@
 # Existing Vendor KYC Revalidation — Deployment and Verification
 
+## Temporary pause (19 December 2026)
+
+Existing Vendor functionality is currently paused. Existing Vendor navigation, invitation/on-behalf actions, audit tabs and process permission controls are hidden. Direct process links display a temporary-unavailable message, and all nine Existing Vendor functions return `503` with `existing_vendor_paused` before business processing. Existing authentication checks remain in place for restoration; the pause response contains no private data.
+
+The three restrictive policies in `0010_pause_existing_vendor_document_writes.sql` block authenticated uploads, replacements and deletions only in `existing-vendor-documents`. Read authorization is unchanged. No records, files, saved permissions or invitation expiry dates are changed. New Vendor SAP duplicate detection remains enabled.
+
+For Quality/Production, deploy the complete frontend output, all nine guarded Existing Vendor functions, the shared guard, and the updated `claim-vendor-invite` function, and apply migration 0010. The self-hosted deployment script includes these steps. An old frontend must not remain active after the rollout. The generic New Vendor claim handler rejects Existing Vendor tokens before writes; the shared registration wrapper checks invitation process before mounting the form, including on-behalf IDs. Its read-only `checkOnly` request leaves New Vendor invitations unchanged.
+
+To restore later, set `EXISTING_VENDOR_ENABLED` to true in both `src/lib/existingVendorAvailability.ts` and `supabase/functions/_shared/existing-vendor-availability.ts`, remove only the three `Temporary Existing Vendor pause insert/update/delete` policies through a new migration, and redeploy both layers. Preserve the existing permissive policies. Expired invitations do not become valid automatically; use the normal resend flow after restoration.
+
+
 ## What is included
 
 Process B is separate from New Vendor Onboarding. It adds:

@@ -1,3 +1,4 @@
+import { existingVendorPauseResponse } from "../_shared/existing-vendor-availability.ts";
 import { requireAuthenticatedUser, authErrorResponse } from "../_shared/auth.ts";
 import { corsHeaders, json, adminClient, requireScreen, callSapEndpoint, addExistingVendorEvent } from "../_shared/existing-vendor.ts";
 import { assertExplicitSapSuccess } from "../_shared/sap-success.ts";
@@ -5,6 +6,8 @@ import { normalizedValue } from "../_shared/existing-vendor-reconciliation.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const paused = existingVendorPauseResponse(corsHeaders);
+  if (paused) return paused;
   const auth = await requireAuthenticatedUser(req);
   if (!auth.ok) return authErrorResponse(auth, corsHeaders);
   try {

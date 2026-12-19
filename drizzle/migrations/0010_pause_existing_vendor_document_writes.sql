@@ -1,0 +1,3 @@
+CREATE POLICY "Temporary Existing Vendor pause insert" ON storage.objects AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK (bucket_id <> 'existing-vendor-documents');
+CREATE POLICY "Temporary Existing Vendor pause update" ON storage.objects AS RESTRICTIVE FOR UPDATE TO authenticated USING (bucket_id <> 'existing-vendor-documents') WITH CHECK (bucket_id <> 'existing-vendor-documents');
+CREATE POLICY "Temporary Existing Vendor pause delete" ON storage.objects AS RESTRICTIVE FOR DELETE TO authenticated USING (bucket_id <> 'existing-vendor-documents');

@@ -1,3 +1,4 @@
+import { existingVendorPauseResponse } from "../_shared/existing-vendor-availability.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
 
 const corsHeaders = {
@@ -110,7 +111,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const { token, attempt, redirectOrigin } = await req.json().catch(() => ({}));
+    const { token, attempt, redirectOrigin, checkOnly } = await req.json().catch(() => ({}));
     if (!token || typeof token !== 'string') {
       return json(400, { status: 'invalid', code: 'missing_token', message: 'Missing token' });
     }
@@ -146,7 +147,7 @@ Deno.serve(async (req) => {
 
     const { data: invite, error: lookupErr } = await admin
       .from('vendor_invitations')
-      .select('id, email, expires_at, used_at, user_id, vendor_id, tenant_id')
+      .select('id, email, expires_at, used_at, user_id, vendor_id, tenant_id, onboarding_type')
       .eq('token', token)
       .maybeSingle();
 
@@ -156,6 +157,10 @@ Deno.serve(async (req) => {
     if (!invite) {
       return json(404, { status: 'invalid', code: 'invalid', message: 'Invitation not found for token' });
     }
+    if (invite.onboarding_type === 'existing_vendor') {
+      return existingVendorPauseResponse(corsHeaders) || json(409, { status: 'denied', code: 'wrong_vendor_process', message: 'Use the Existing Vendor invitation link.' });
+    }
+    if (checkOnly === true) return json(200, { status: 'process_checked', onboarding_type: 'new_vendor' });
     if (invite.expires_at && new Date(invite.expires_at) < new Date()) {
       return json(410, { status: 'expired', code: 'expired', message: 'Invitation expired' });
     }

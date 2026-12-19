@@ -1,3 +1,4 @@
+import { existingVendorPauseResponse } from "../_shared/existing-vendor-availability.ts";
 import { corsHeaders, json, adminClient, invitationForToken, requireScreen } from "../_shared/existing-vendor.ts";
 import { requireAuthenticatedUser, authErrorResponse } from "../_shared/auth.ts";
 import nodemailer from "npm:nodemailer@6.9.14";
@@ -6,6 +7,8 @@ const escapeHtml = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const paused = existingVendorPauseResponse(corsHeaders);
+  if (paused) return paused;
   if (req.method !== "POST") return json({ success: false, error: "Method not allowed" }, 405);
   try {
     const body = await req.json();

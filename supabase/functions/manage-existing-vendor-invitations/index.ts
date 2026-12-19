@@ -1,3 +1,4 @@
+import { existingVendorPauseResponse } from "../_shared/existing-vendor-availability.ts";
 import { requireAuthenticatedUser, authErrorResponse } from "../_shared/auth.ts";
 import { corsHeaders, json, adminClient, existingCallerClient, requireScreen, hasScreen, requireExistingBuyerCompany, lookupSapVendorMaster, lookupSapVendorSummary, cacheSapVendorMaster, addExistingVendorEvent } from "../_shared/existing-vendor.ts";
 import { invokeFunctionJson } from "../_shared/invoke-function.ts";
@@ -21,6 +22,8 @@ async function sendEmail(input: any, invitation: any, tenantName: string, sender
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const paused = existingVendorPauseResponse(corsHeaders);
+  if (paused) return paused;
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const auth = await requireAuthenticatedUser(req);
   if (!auth.ok) return authErrorResponse(auth, corsHeaders);

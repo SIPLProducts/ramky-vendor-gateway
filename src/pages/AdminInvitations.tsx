@@ -1,3 +1,4 @@
+import { EXISTING_VENDOR_ENABLED } from '@/lib/existingVendorAvailability';
 import { ApiLoader } from "@/components/common/ApiLoader";
 import { useEffect, useState } from 'react';
 import { paginateItems } from '@/lib/pagination';
@@ -82,7 +83,12 @@ export default function AdminInvitations() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isExistingDialogOpen, setIsExistingDialogOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
-  const processTab = searchParams.get('process') === 'existing' ? 'existing' : 'new';
+  const processTab = EXISTING_VENDOR_ENABLED && searchParams.get('process') === 'existing' ? 'existing' : 'new';
+  useEffect(() => {
+    if (!EXISTING_VENDOR_ENABLED && searchParams.get('process') === 'existing') {
+      setSearchParams((previous) => { previous.set('process', 'new'); return previous; }, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
   const setProcessTab = (value: 'new' | 'existing') => setSearchParams((previous) => { previous.set('process', value); return previous; });
   const [existingDialogMode, setExistingDialogMode] = useState<'invite' | 'on_behalf'>('invite');
   const [isCreateVendorOpen, setIsCreateVendorOpen] = useState(false);
@@ -721,14 +727,14 @@ export default function AdminInvitations() {
         <div>
           <h1 className="text-2xl font-bold text-foreground">Vendor Invitations</h1>
           <p className="text-muted-foreground">
-            Manage new-vendor onboarding and existing-vendor KYC revalidation
+            {EXISTING_VENDOR_ENABLED ? 'Manage new-vendor onboarding and existing-vendor KYC revalidation' : 'Manage new-vendor onboarding'}
           </p>
-          <Tabs value={processTab} onValueChange={(value) => setProcessTab(value as 'new' | 'existing')} className="mt-4">
+          {EXISTING_VENDOR_ENABLED && <Tabs value={processTab} onValueChange={(value) => setProcessTab(value as 'new' | 'existing')} className="mt-4">
             <TabsList>
               {canNewVendor && <TabsTrigger value="new">New Vendor Onboarding</TabsTrigger>}
               {canExistingVendor && <TabsTrigger value="existing">Existing Vendor Revalidation</TabsTrigger>}
             </TabsList>
-          </Tabs>
+          </Tabs>}
         </div>
 
         <div className="flex items-center gap-2">

@@ -1,3 +1,5 @@
+import { EXISTING_VENDOR_ENABLED } from '@/lib/existingVendorAvailability';
+import { ExistingVendorPaused } from '@/components/existing-vendor/ExistingVendorPaused';
 import { useState, useEffect } from 'react';
 import { formatDate } from '@/lib/dateFormat';
 import { supabase } from '@/integrations/supabase/client';
@@ -81,7 +83,12 @@ function getFileIcon(mimeType: string | null) {
   return <FileText className="h-5 w-5" />;
 }
 
-export function VendorDocuments({ vendorId, hideDownload = false, existingDocuments }: VendorDocumentsProps) {
+export function VendorDocuments(props: VendorDocumentsProps) {
+  if (!EXISTING_VENDOR_ENABLED && props.existingDocuments !== undefined) return <ExistingVendorPaused />;
+  return <VendorDocumentsContent {...props} />;
+}
+
+function VendorDocumentsContent({ vendorId, hideDownload = false, existingDocuments }: VendorDocumentsProps) {
   const { toast } = useToast();
   const [documents, setDocuments] = useState<VendorDocument[]>([]);
   const [isLoading, setIsLoading] = useState(true);

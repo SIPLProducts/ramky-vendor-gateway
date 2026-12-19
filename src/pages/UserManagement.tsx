@@ -1,3 +1,4 @@
+import { EXISTING_VENDOR_ENABLED } from '@/lib/existingVendorAvailability';
 import { ApiLoader } from "@/components/common/ApiLoader";
 import { PaginatedRecords } from '@/components/ui/paginated-records';
 import { formatDate, formatDateTime } from '@/lib/dateFormat';
@@ -619,7 +620,7 @@ export default function UserManagement() {
                 })()}
                 <Select value={processFilter} onValueChange={(value) => setProcessFilter(value as 'all' | 'new' | 'existing')}>
                   <SelectTrigger className="w-full sm:w-56"><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="all">All Vendor Processes</SelectItem><SelectItem value="new">New Vendor Access</SelectItem><SelectItem value="existing">Existing Vendor Access</SelectItem></SelectContent>
+                  <SelectContent><SelectItem value="all">All Vendor Processes</SelectItem><SelectItem value="new">New Vendor Access</SelectItem>{EXISTING_VENDOR_ENABLED && <SelectItem value="existing">Existing Vendor Access</SelectItem>}</SelectContent>
                 </Select>
 
               </div>
@@ -672,7 +673,7 @@ export default function UserManagement() {
                                   ))}
                             </div>
                           </TableCell>
-                          <TableCell><div className="flex flex-wrap gap-1">{u.processAccess.newVendor && <Badge variant="outline">New Vendor</Badge>}{u.processAccess.existingVendor && <Badge variant="outline">Existing Vendor</Badge>}{!u.processAccess.newVendor && !u.processAccess.existingVendor && <span className="text-xs text-muted-foreground">—</span>}</div></TableCell>
+                          <TableCell><div className="flex flex-wrap gap-1">{u.processAccess.newVendor && <Badge variant="outline">New Vendor</Badge>}{EXISTING_VENDOR_ENABLED && u.processAccess.existingVendor && <Badge variant="outline">Existing Vendor</Badge>}{!u.processAccess.newVendor && !u.processAccess.existingVendor && <span className="text-xs text-muted-foreground">—</span>}</div></TableCell>
                           <TableCell>
                             <div className="flex flex-wrap gap-1">
                               {u.tenants.length === 0 ? (
@@ -932,7 +933,7 @@ export default function UserManagement() {
 
         {/* APPROVAL MATRIX TAB */}
         <TabsContent value="approval-matrix">
-          <div className="rounded-md border bg-primary/5 p-3 text-sm text-muted-foreground">This buyer and company approval matrix applies to both New Vendor Onboarding and Existing Vendor Revalidation when Standard Approval is selected.</div>
+          <div className="rounded-md border bg-primary/5 p-3 text-sm text-muted-foreground">{EXISTING_VENDOR_ENABLED ? 'This buyer and company approval matrix applies to both New Vendor Onboarding and Existing Vendor Revalidation when Standard Approval is selected.' : 'This buyer and company approval matrix applies to New Vendor Onboarding.'}</div>
           <ApprovalMatrixConfig tenantId={scopeTenantId === ALL_TENANTS ? null : scopeTenantId} />
         </TabsContent>
 

@@ -1,3 +1,4 @@
+import { existingVendorPauseResponse } from "../_shared/existing-vendor-availability.ts";
 import { requireAuthenticatedUser, authErrorResponse } from "../_shared/auth.ts";
 import { corsHeaders, json, adminClient, existingCallerClient, revalidationForVendorToken, revalidationForBuyer, seedExistingVendorApproval, addExistingVendorEvent } from "../_shared/existing-vendor.ts";
 import {
@@ -22,6 +23,8 @@ function sectionAllowed(revalidation: any, section: string): boolean {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const paused = existingVendorPauseResponse(corsHeaders);
+  if (paused) return paused;
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const auth = await requireAuthenticatedUser(req);
   if (!auth.ok) return authErrorResponse(auth, corsHeaders);

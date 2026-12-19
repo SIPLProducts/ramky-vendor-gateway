@@ -1,11 +1,13 @@
 import { expect, mock, test } from 'bun:test';
+// Exercise retained workflows with the temporary pause explicitly lifted in this isolated test.
+mock.module('../_shared/existing-vendor-availability.ts', () => ({ existingVendorPauseResponse: () => null }));
 let handler: (req: Request) => Promise<Response>;
 let status = 'draft';
 let stage: string | null = 'FINANCE_2';
 let approvalMode = 'standard_approval';
 const updates: Record<string, any> = {};
 const admin = { from: (table: string) => {
- const q: any = { select: () => q, eq: () => q, in: () => q, update: (row: any) => { updates[table] = row; return q; }, single: async () => ({ data: updates[table], error: null }), then: (r: any) => r({ count: 3, error: null }) }; return q;
+ const q: any = { select: () => q, eq: () => q, in: () => q, update: (row: any) => { updates[table] = row; return q; }, single: async () => ({ data: updates[table], error: null }), then: (r: any) => r({ count: 3, data: table === 'existing_vendor_documents' ? ['pan','gst','bank'].map(document_type => ({ document_type })) : [], error: null }) }; return q;
 } };
 mock.module('../_shared/auth.ts', () => ({ requireAuthenticatedUser: async () => ({ ok: true, userId: 'buyer' }), authErrorResponse: () => new Response('', { status: 401 }) }));
 const resolve = async () => ({ invitation: { id: 'invite', created_on_behalf: true, created_by: 'buyer' }, revalidation: { id: 'record', status, approval_mode: approvalMode } });

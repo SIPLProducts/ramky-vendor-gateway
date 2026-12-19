@@ -1,3 +1,4 @@
+import { existingVendorPauseResponse } from "../_shared/existing-vendor-availability.ts";
 import { requireAuthenticatedUser, authErrorResponse } from "../_shared/auth.ts";
 import { corsHeaders, json, adminClient } from "../_shared/existing-vendor.ts";
 import { readInBatches } from "../_shared/batched-query.ts";
@@ -6,6 +7,8 @@ const stages = new Set(["BUYER", "SCM_MANAGER", "SCM_HEAD", "FINANCE_1", "FINANC
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const paused = existingVendorPauseResponse(corsHeaders);
+  if (paused) return paused;
   const auth = await requireAuthenticatedUser(req);
   if (!auth.ok) return authErrorResponse(auth, corsHeaders);
   try {

@@ -1,3 +1,4 @@
+import { isAvailableScreen } from '@/lib/existingVendorAvailability';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -64,5 +65,5 @@ export function useScreenPermissions() {
     return () => { cancelled = true; };
   }, [user?.id, userRole]);
 
-  return { allowed, loading, can: (key: string) => allowed.has(key) };
+  return { allowed, loading, can: (key: string) => isAvailableScreen(key) && allowed.has(key) };
 }

@@ -1,3 +1,4 @@
+import { existingVendorPauseResponse } from "../_shared/existing-vendor-availability.ts";
 import { corsHeaders, json, adminClient, invitationForToken, addExistingVendorEvent } from "../_shared/existing-vendor.ts";
 
 const randomPassword = () => {
@@ -33,6 +34,8 @@ async function ensureVendorAccount(admin: any, userId: string, email: string): P
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const paused = existingVendorPauseResponse(corsHeaders);
+  if (paused) return paused;
   if (req.method !== "POST") return json({ status: "error", code: "method_not_allowed" }, 405);
   try {
     const body = await req.json().catch(() => ({}));

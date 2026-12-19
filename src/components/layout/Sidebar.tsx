@@ -1,3 +1,4 @@
+import { isAvailableScreen } from '@/lib/existingVendorAvailability';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
@@ -115,7 +116,7 @@ export function Sidebar({ userRole, userName, onSignOut, collapsed = false, onTo
   const initials = userName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
 
-  const filteredItems = permsLoading ? [] : navItems.filter((item) => item.anyScreenKeys ? item.anyScreenKeys.some((key) => can(key)) : can(item.screenKey));
+  const filteredItems = permsLoading ? [] : navItems.filter((item) => isAvailableScreen(item.screenKey) && (item.anyScreenKeys ? item.anyScreenKeys.some((key) => can(key)) : can(item.screenKey)));
 
   const handleLogout = async () => {
     try {

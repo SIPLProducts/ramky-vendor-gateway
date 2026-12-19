@@ -71,6 +71,13 @@
       "when": 1797416065851,
       "tag": "0009_add_existing_vendor_submission_references",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797662719987,
+      "tag": "0010_pause_existing_vendor_document_writes",
+      "breakpoints": true
     }
   ]
 }

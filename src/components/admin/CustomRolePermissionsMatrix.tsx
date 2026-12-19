@@ -1,3 +1,4 @@
+import { EXISTING_VENDOR_ENABLED, isAvailableScreen, editablePermissionChanges } from '@/lib/existingVendorAvailability';
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -25,7 +26,7 @@ export function CustomRolePermissionsMatrix({ customRoleId, onDirtyChange, onSav
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [processView, setProcessView] = useState<'all' | 'new' | 'existing'>('all');
-  const visibleScreens = processView === 'all' ? SCREENS : SCREENS.filter((screen) => (VENDOR_PROCESS_SCREENS[processView] as readonly string[]).includes(screen.key));
+  const visibleScreens = SCREENS.filter((screen) => isAvailableScreen(screen.key) && (processView === 'all' || (VENDOR_PROCESS_SCREENS[processView] as readonly string[]).includes(screen.key)));
 
   useEffect(() => {
     (async () => {
@@ -67,9 +68,7 @@ export function CustomRolePermissionsMatrix({ customRoleId, onDirtyChange, onSav
   };
 
   const handleSave = async () => {
-    const changes = SCREENS
-      .filter((s) => !!draft[s.key] !== !!saved[s.key])
-      .map((s) => ({ screen_key: s.key, can_access: !!draft[s.key] }));
+    const changes = editablePermissionChanges(draft, saved);
 
     if (changes.length === 0) return;
 
@@ -121,9 +120,9 @@ export function CustomRolePermissionsMatrix({ customRoleId, onDirtyChange, onSav
       <div>
         <p className="text-sm font-medium mb-2">Vendor Process Access</p>
         <Tabs value={processView} onValueChange={(value) => setProcessView(value as 'all' | 'new' | 'existing')}>
-          <TabsList><TabsTrigger value="all">All Screens</TabsTrigger><TabsTrigger value="new">New Vendor</TabsTrigger><TabsTrigger value="existing">Existing Vendor</TabsTrigger></TabsList>
+          <TabsList><TabsTrigger value="all">All Screens</TabsTrigger><TabsTrigger value="new">New Vendor</TabsTrigger>{EXISTING_VENDOR_ENABLED && <TabsTrigger value="existing">Existing Vendor</TabsTrigger>}</TabsList>
         </Tabs>
-        {processView !== 'all' && <p className="text-xs text-muted-foreground mt-2">Approval-stage permissions remain shared by both processes.</p>}
+        {processView !== 'all' && <p className="text-xs text-muted-foreground mt-2">{EXISTING_VENDOR_ENABLED ? 'Approval-stage permissions remain shared by both processes.' : 'Approval-stage permissions apply to New Vendor onboarding.'}</p>}
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[50vh] overflow-y-auto pr-1">
         {visibleScreens.map((s) => (

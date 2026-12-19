@@ -1,3 +1,4 @@
+import { EXISTING_VENDOR_ENABLED } from '@/lib/existingVendorAvailability';
 import { ApiLoader } from "@/components/common/ApiLoader";
 import { formatDateTime } from '@/lib/dateFormat';
 import { useEffect, useState } from 'react';
@@ -101,8 +102,8 @@ export default function AuditLogs() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Audit Logs</h1>
-          <p className="text-muted-foreground">Complete history of new-vendor and existing-vendor activities</p>
-          <Tabs value={processTab} onValueChange={(value) => setProcessTab(value as 'new' | 'existing')} className="mt-4"><TabsList><TabsTrigger value="new">New Vendor</TabsTrigger><TabsTrigger value="existing">Existing Vendor</TabsTrigger></TabsList></Tabs>
+          <p className="text-muted-foreground">{EXISTING_VENDOR_ENABLED ? 'Complete history of new-vendor and existing-vendor activities' : 'Complete history of new-vendor activities'}</p>
+          {EXISTING_VENDOR_ENABLED && <Tabs value={processTab} onValueChange={(value) => setProcessTab(value as 'new' | 'existing')} className="mt-4"><TabsList><TabsTrigger value="new">New Vendor</TabsTrigger><TabsTrigger value="existing">Existing Vendor</TabsTrigger></TabsList></Tabs>}
         </div>
         <div className="flex items-center gap-2">
           <div className="relative w-64">

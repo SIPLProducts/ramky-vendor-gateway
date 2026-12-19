@@ -1,3 +1,5 @@
+import { EXISTING_VENDOR_ENABLED } from '@/lib/existingVendorAvailability';
+import { ExistingVendorPaused } from '@/components/existing-vendor/ExistingVendorPaused';
 import { ApiLoader } from "@/components/common/ApiLoader";
 import { ReactNode, useEffect, useState } from 'react';
 import { formatDate } from '@/lib/dateFormat';
@@ -188,7 +190,14 @@ const getValidationsFromVendor = (v: any): ValidationResult[] => {
   ];
 };
 
-export function VendorReviewDialog({
+export function VendorReviewDialog(props: VendorReviewDialogProps) {
+  if (!EXISTING_VENDOR_ENABLED && props.existingVendor) {
+    return <Dialog open={props.open} onOpenChange={props.onOpenChange}><DialogContent><DialogHeader><DialogTitle>Existing Vendor Temporarily Paused</DialogTitle><DialogDescription>Existing Vendor functionality is temporarily unavailable.</DialogDescription></DialogHeader><ExistingVendorPaused /></DialogContent></Dialog>;
+  }
+  return <VendorReviewDialogContent {...props} />;
+}
+
+function VendorReviewDialogContent({
   vendorId,
   existingVendor = null,
   open,

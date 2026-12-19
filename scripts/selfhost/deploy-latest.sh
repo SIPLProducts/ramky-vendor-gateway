@@ -294,6 +294,14 @@ if [[ $SKIP_MIG -eq 0 && -d "$SOURCE_DIR/supabase/migrations" ]]; then
     exit 1
   fi
 
+  PAUSE_MIGRATION="$SOURCE_DIR/drizzle/migrations/0010_pause_existing_vendor_document_writes.sql"
+  if [[ -f "$PAUSE_MIGRATION" ]]; then
+    cp -f "$PAUSE_MIGRATION" "$MIG_DIR/20261219070000_pause_existing_vendor_document_writes.sql"
+  else
+    echo "ERROR: required Existing Vendor temporary pause migration is missing." >&2
+    exit 1
+  fi
+
   RUNNER="$APP_ROOT/run-migrations.sh"
   # Always refresh the runner so deployment fixes are not hidden by an older copy.
   cp -f "$SOURCE_DIR/scripts/selfhost/run-migrations.sh" "$RUNNER"

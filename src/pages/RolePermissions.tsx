@@ -1,3 +1,4 @@
+import { EXISTING_VENDOR_ENABLED, isAvailableScreen } from '@/lib/existingVendorAvailability';
 import { ApiLoader } from "@/components/common/ApiLoader";
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -172,7 +173,7 @@ export default function RolePermissions({ tenantId = null, tenantLabel = 'All Te
     });
   };
 
-  const visibleScreens = processView === 'all' ? SCREENS : SCREENS.filter((screen) => (VENDOR_PROCESS_SCREENS[processView] as readonly string[]).includes(screen.key));
+  const visibleScreens = SCREENS.filter((screen) => isAvailableScreen(screen.key) && (processView === 'all' || (VENDOR_PROCESS_SCREENS[processView] as readonly string[]).includes(screen.key)));
 
   const allColumns: { key: string; label: string; isCustom: boolean }[] = [
     ...BUILTIN_ROLES.map((r) => ({ key: r as string, label: r.replace('_', ' '), isCustom: false })),
@@ -221,9 +222,9 @@ export default function RolePermissions({ tenantId = null, tenantLabel = 'All Te
               <div className="mb-4">
                 <p className="text-sm font-medium mb-2">Vendor Process Access</p>
                 <Tabs value={processView} onValueChange={(value) => setProcessView(value as 'all' | 'new' | 'existing')}>
-                  <TabsList><TabsTrigger value="all">All Screens</TabsTrigger><TabsTrigger value="new">New Vendor</TabsTrigger><TabsTrigger value="existing">Existing Vendor</TabsTrigger></TabsList>
+                  <TabsList><TabsTrigger value="all">All Screens</TabsTrigger><TabsTrigger value="new">New Vendor</TabsTrigger>{EXISTING_VENDOR_ENABLED && <TabsTrigger value="existing">Existing Vendor</TabsTrigger>}</TabsList>
                 </Tabs>
-                {processView !== 'all' && <p className="text-xs text-muted-foreground mt-2">Approval-stage permissions remain shared by both processes.</p>}
+                {processView !== 'all' && <p className="text-xs text-muted-foreground mt-2">{EXISTING_VENDOR_ENABLED ? 'Approval-stage permissions remain shared by both processes.' : 'Approval-stage permissions apply to New Vendor onboarding.'}</p>}
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse">
