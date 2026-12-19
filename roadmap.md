@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Tighten six selected audit/role/company-membership access findings, retaining self access and authorized administration. Live policy inspection and rescan confirm blanket rules removed; focused regression guards retained.
+- [ ] Resolve four selected profile/approval-directory/email-config findings after confirmation of the intended staff audience and email administrators; hold workflow-sensitive restrictions until answered. Leave all unselected findings untouched.
+
 - [x] Change shared Aadhaar linkage display to Not verified unless confirmed and use PAN-aware upload labels. Passed 17 PAN/document-retention tests and controlled Chromium checks for saved false/null/true and non-P PANs with progression enabled; build OK. Saved data and workflow rules unchanged. Self-hosted deployment awaits the user's rollout.
 
 - [x] Temporarily pause all Existing Vendor screens, direct links, server actions and document writes; preserve records/permissions. Passed 47 focused tests, controlled signed-in desktop/mobile checks and live 503 checks on all nine functions. Closed generic New Vendor token/on-behalf bypass, deployed the generic claim guard, and documented self-hosted rollout. Quality/Production rollout still requires server access.

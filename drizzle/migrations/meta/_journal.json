@@ -78,6 +78,13 @@
       "when": 1797662719987,
       "tag": "0010_pause_existing_vendor_document_writes",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797669887641,
+      "tag": "0011_scope_selected_role_and_audit_policies",
+      "breakpoints": true
     }
   ]
 }
