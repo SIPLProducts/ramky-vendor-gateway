@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Accept legacy verified New Vendor invitation responses while retaining explicit Existing Vendor blocking and rejecting unknown responses. Eight focused tests and three controlled browser boundary checks passed; self-hosted Quality/Production requires the updated frontend bundle. Live mail-link submission on Quality was not exercised here.
+
 - [x] Tighten six selected audit/role/company-membership access findings, retaining self access and authorized administration. Live policy inspection and rescan confirm blanket rules removed; focused regression guards retained.
 - [ ] Resolve four selected profile/approval-directory/email-config findings after confirmation of the intended staff audience and email administrators; hold workflow-sensitive restrictions until answered. Leave all unselected findings untouched.
 
