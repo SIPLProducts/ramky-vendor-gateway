@@ -1,5 +1,4 @@
 import { functionErrorMessage } from '@/lib/functionErrors';
-import { invitationProcess } from '@/lib/invitationProcess';
 import { EXISTING_VENDOR_PAUSE_MESSAGE } from '@/lib/existingVendorAvailability';
 import { EXISTING_VENDOR_ENABLED } from '@/lib/existingVendorAvailability';
 import { ExistingVendorPaused } from '@/components/existing-vendor/ExistingVendorPaused';
@@ -161,7 +160,8 @@ export default function VendorRegistration(props: VendorRegistrationProps) {
         if (message === EXISTING_VENDOR_PAUSE_MESSAGE) return 'existing';
         throw new Error(message);
       }
-      return invitationProcess(data);
+      if (data?.onboarding_type !== 'new_vendor') throw new Error('Unable to verify the invitation process.');
+      return 'new';
     },
   });
   if ((!EXISTING_VENDOR_ENABLED && props.registrationMode === 'existing') || (needsProcessCheck && check.data === 'existing')) return <ExistingVendorPaused />;
