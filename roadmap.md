@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Withdraw only the temporary Existing Vendor pause: enabled matching screen/server controls, applied migration 0014 removing only three temporary storage blocks, deployed all nine functions plus generic claim. Passed 36 focused Bun tests, 11 Deno authorization/process tests, typecheck, restored registration browser check and nine live invalid-caller checks; later updates retained.
+- [ ] Roll out Existing Vendor restoration to Quality/Production and verify authorized documents/SAP/KYC/email/DMS end-to-end; awaits self-hosted access and working test services. Follow docs/EXISTING_VENDOR_REVALIDATION_DEPLOYMENT.md.
+
 - [x] Add name-independent custom-role Data Scope and scoped read-only Dashboard/details/documents/comments. Applied two Lovable Cloud migrations, inspected all 18 restrictive table-write policies and six scoped table-read policies, passed 38 regression tests and controlled Chromium create/save/both-scope/detail/document-list/comment checks. Build OK; isolated fixtures removed; self-hosted rollout documented.
 - [ ] Verify effective authenticated read/write restrictions and real private-file preview with a dedicated reader account in Quality, then deploy to Production. Awaiting self-hosted server access and an authorized reader/admin account; the requesting preview account is redirected away from User Management, and the agent SQL read connection cannot execute authenticated-only helpers.
 
@@ -8,7 +11,7 @@
 
 - [x] Change shared Aadhaar linkage display to Not verified unless confirmed and use PAN-aware upload labels. Passed 17 PAN/document-retention tests and controlled Chromium checks for saved false/null/true and non-P PANs with progression enabled; build OK. Saved data and workflow rules unchanged. Self-hosted deployment awaits the user's rollout.
 
-- [x] Temporarily pause all Existing Vendor screens, direct links, server actions and document writes; preserve records/permissions. Passed 47 focused tests, controlled signed-in desktop/mobile checks and live 503 checks on all nine functions. Closed generic New Vendor token/on-behalf bypass, deployed the generic claim guard, and documented self-hosted rollout. Quality/Production rollout still requires server access.
+- [x] Historical temporary pause (withdrawn on 28 December): paused all Existing Vendor screens, direct links, server actions and document writes; preserve records/permissions. Passed 47 focused tests, controlled signed-in desktop/mobile checks and live 503 checks on all nine functions. Closed generic New Vendor token/on-behalf bypass, deployed the generic claim guard, and documented self-hosted rollout. Quality/Production rollout still requires server access.
 
 - [x] Add the shared View Details dialog to Existing Vendor Reconciliation, using Process B data/storage and per-document preview/download. Passed 23 focused tests; verified all tabs, real 36,474-byte PDF download, Compare/comments, denied detail/file access and unchanged populated New Vendor dialog/download permissions. Removed all temporary access and documented frontend-only self-hosted rollout.
 

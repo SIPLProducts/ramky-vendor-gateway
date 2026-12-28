@@ -20,7 +20,7 @@ for (const existing of [true,false]) {
     try {
       const response=await handler(new Request('http://localhost',{method:'POST',body:JSON.stringify({token:'test',attempt:2,checkOnly:!existing})}));
       const data=await response.json();
-      if(existing && (response.status!==503 || data.code!=='existing_vendor_paused')) throw new Error('Existing token bypassed pause');
+      if(existing && (response.status!==409 || data.code!=='wrong_vendor_process')) throw new Error('Existing token bypassed process isolation');
       if(!existing && (response.status!==200 || data.onboarding_type!=='new_vendor')) throw new Error('New Vendor process check changed');
       if(writes!==0) throw new Error('Process discrimination made a write');
     } finally {

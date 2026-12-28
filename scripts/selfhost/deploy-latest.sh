@@ -302,6 +302,14 @@ if [[ $SKIP_MIG -eq 0 && -d "$SOURCE_DIR/supabase/migrations" ]]; then
     exit 1
   fi
 
+  RESTORE_MIGRATION="$SOURCE_DIR/drizzle/migrations/0014_restore_existing_vendor_document_writes.sql"
+  if [[ -f "$RESTORE_MIGRATION" ]]; then
+    cp -f "$RESTORE_MIGRATION" "$MIG_DIR/20261228130500_restore_existing_vendor_document_writes.sql"
+  else
+    echo "ERROR: required Existing Vendor document restoration migration is missing." >&2
+    exit 1
+  fi
+
   RUNNER="$APP_ROOT/run-migrations.sh"
   # Always refresh the runner so deployment fixes are not hidden by an older copy.
   cp -f "$SOURCE_DIR/scripts/selfhost/run-migrations.sh" "$RUNNER"

@@ -99,6 +99,13 @@
       "when": 1798459200142,
       "tag": "0013_dashboard_reader_private_file_access",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798463082497,
+      "tag": "0014_restore_existing_vendor_document_writes",
+      "breakpoints": true
     }
   ]
 }
