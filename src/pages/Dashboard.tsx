@@ -43,6 +43,8 @@ import { cn } from '@/lib/utils';
 import { pickVendorDisplayName } from '@/lib/sapPayloadBuilder';
 import { formatVendorName } from '@/lib/textCase';
 import { readFilteredRows, readInBatches } from '@/lib/batchedQuery';
+import { useDashboardDataScope } from '@/hooks/useDashboardDataScope';
+import { dashboardReadFilters } from '@/lib/dashboardDataScope';
 
 
 type VendorRow = {
@@ -126,8 +128,12 @@ const displayDate = (d: Date | null) => (d ? format(d, 'dd-MM-yyyy') : '');
 
 export default function Dashboard() {
   const { user } = useAuth();
-  const { tenantIds, vendorIds } = useTenantFilter();
-  const { isLoading: tenantLoading, error: tenantError } = useTenantContext();
+  const currentScope = useTenantFilter();
+  const { myTenantIds, isLoading: contextLoading, error: contextError } = useTenantContext();
+  const readerScope = useDashboardDataScope();
+  const { tenantIds, vendorIds } = dashboardReadFilters(readerScope.data ?? null, myTenantIds, currentScope);
+  const tenantLoading = contextLoading || readerScope.isPending;
+  const tenantError = contextError || readerScope.error;
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [dateFrom, setDateFrom] = useState<Date | null>(() => startOfDay(subDays(new Date(), 30)));
@@ -567,6 +573,7 @@ export default function Dashboard() {
 
       <VendorReviewDialog
         vendorId={viewVendorId}
+        readOnly={!!readerScope.data}
         open={!!viewVendorId}
         onOpenChange={(o) => { if (!o) setViewVendorId(null); }}
       />

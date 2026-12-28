@@ -446,7 +446,7 @@ export default function UserManagement() {
       const tenantBinding = scopeTenantId === ALL_TENANTS ? null : scopeTenantId;
       if (data.id) {
         const { error } = await supabase.from('custom_roles')
-          .update({ name: data.name, description: data.description, is_active: data.is_active })
+          .update({ name: data.name, description: data.description, is_active: data.is_active, data_scope: data.data_scope ?? 'assigned_companies' })
           .eq('id', data.id);
         if (error) throw error;
         await supabase.from('audit_logs').insert({
@@ -455,7 +455,7 @@ export default function UserManagement() {
         toast({ title: 'Role updated' });
       } else {
         const { data: created, error } = await supabase.from('custom_roles')
-          .insert({ name: data.name, description: data.description, is_active: data.is_active, created_by: user?.id, tenant_id: tenantBinding } as any)
+          .insert({ name: data.name, description: data.description, is_active: data.is_active, data_scope: data.data_scope ?? 'assigned_companies', created_by: user?.id, tenant_id: tenantBinding } as any)
           .select().single();
         if (error) throw error;
         await supabase.from('audit_logs').insert({
@@ -891,6 +891,7 @@ export default function UserManagement() {
                           <TableRow key={r.id}>
                             <TableCell className="font-medium">{r.name}</TableCell>
                             <TableCell>
+                              <p className="text-xs mb-1">{r.data_scope === 'all_companies_read_only' ? 'All Companies (Read Only)' : 'Assigned Companies Only'}</p>
                               {tName
                                 ? <Badge variant="outline" className="bg-primary/5">{tName}</Badge>
                                 : <Badge variant="secondary">Global</Badge>}

@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Add name-independent custom-role Data Scope and scoped read-only Dashboard/details/documents/comments. Applied two Lovable Cloud migrations, inspected all 18 restrictive table-write policies and six scoped table-read policies, passed 38 regression tests and controlled Chromium create/save/both-scope/detail/document-list/comment checks. Build OK; isolated fixtures removed; self-hosted rollout documented.
+- [ ] Verify effective authenticated read/write restrictions and real private-file preview with a dedicated reader account in Quality, then deploy to Production. Awaiting self-hosted server access and an authorized reader/admin account; the requesting preview account is redirected away from User Management, and the agent SQL read connection cannot execute authenticated-only helpers.
+
 - [x] Tighten six selected audit/role/company-membership access findings, retaining self access and authorized administration. Live policy inspection and rescan confirm blanket rules removed; focused regression guards retained.
 - [ ] Resolve four selected profile/approval-directory/email-config findings after confirmation of the intended staff audience and email administrators; hold workflow-sensitive restrictions until answered. Leave all unselected findings untouched.
 

@@ -85,6 +85,20 @@
       "when": 1797669887641,
       "tag": "0011_scope_selected_role_and_audit_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798459074711,
+      "tag": "0012_custom_role_dashboard_data_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798459200142,
+      "tag": "0013_dashboard_reader_private_file_access",
+      "breakpoints": true
     }
   ]
 }

@@ -146,6 +146,8 @@ interface VendorReviewDialogProps {
   description?: string;
   /** Opt-in document downloads; other review screens keep their existing controls. */
   allowDocumentDownload?: boolean;
+  /** Read-only Dashboard viewers must never start provider calls or save validations. */
+  readOnly?: boolean;
 }
 
 const getValidationsFromVendor = (v: any): ValidationResult[] => {
@@ -205,6 +207,7 @@ function VendorReviewDialogContent({
   footerExtra,
   description = 'Review vendor details',
   allowDocumentDownload = false,
+  readOnly = false,
 }: VendorReviewDialogProps) {
   const [vendor, setVendor] = useState<any | null>(null);
   const [loading, setLoading] = useState(false);
@@ -450,7 +453,7 @@ function VendorReviewDialogContent({
       setFilingFetched(true);
       return;
     }
-    if (!open || !vendor?.gstin) return;
+    if (readOnly || !open || !vendor?.gstin) return;
     const persisted = normalizeFilingStatus(gstValidation?.details?.filing_status);
     if (persisted.length > 0 || gstValidation?.details?.filing_status_empty) {
       setFilingFetched(true);
@@ -506,7 +509,7 @@ function VendorReviewDialogContent({
       }
     })();
     return () => { cancelled = true; };
-  }, [open, vendor?.id, vendor?.gstin, gstValidation, filingFetched, filingFetching, callProvider, existingMode]);
+  }, [open, vendor?.id, vendor?.gstin, gstValidation, filingFetched, filingFetching, callProvider, existingMode, readOnly]);
 
   
   const gstReport = vendor ? buildGstComplianceReport(vendor, gstValidation, liveFilingRows) : null;

@@ -528,6 +528,7 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          data_scope: string
           description: string | null
           id: string
           is_active: boolean
@@ -539,6 +540,7 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
+          data_scope?: string
           description?: string | null
           id?: string
           is_active?: boolean
@@ -549,6 +551,7 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string | null
+          data_scope?: string
           description?: string | null
           id?: string
           is_active?: boolean
@@ -2987,6 +2990,11 @@ export type Database = {
           vendor_id: string
         }[]
       }
+      dashboard_can_read_vendor: {
+        Args: { _user_id: string; _vendor_id: string }
+        Returns: boolean
+      }
+      dashboard_reader_scope: { Args: { _user_id: string }; Returns: string }
       get_invitation_by_token: {
         Args: { _token: string }
         Returns: {

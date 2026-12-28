@@ -63,7 +63,7 @@ export default function CustomRoles() {
       if (data.id) {
         const { error } = await supabase
           .from('custom_roles')
-          .update({ name: data.name, description: data.description, is_active: data.is_active })
+          .update({ name: data.name, description: data.description, is_active: data.is_active, data_scope: data.data_scope ?? 'assigned_companies' })
           .eq('id', data.id);
         if (error) throw error;
         await supabase.from('audit_logs').insert({
@@ -74,7 +74,7 @@ export default function CustomRoles() {
       } else {
         const { data: created, error } = await supabase
           .from('custom_roles')
-          .insert({ name: data.name, description: data.description, is_active: data.is_active, created_by: user?.id })
+          .insert({ name: data.name, description: data.description, is_active: data.is_active, data_scope: data.data_scope ?? 'assigned_companies', created_by: user?.id })
           .select().single();
         if (error) throw error;
         await supabase.from('audit_logs').insert({

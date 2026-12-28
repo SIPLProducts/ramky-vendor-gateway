@@ -1,5 +1,7 @@
 # Project Architecture Rules
 
+- Resolve non-operational custom-role Dashboard data scope through authenticated SQL helpers, extend SELECT only and enforce restrictive write guards; keep operational scopes and write-authorizing visibility helpers unchanged so read-only access never becomes approval authority.
+
 - Gate the Existing Vendor extension with matching frontend/server availability controls and reversible bucket-specific write restrictions; preserve code, records and permission rows so temporary pauses never alter New Vendor behavior.
 
 - Keep `vendors.credit_period_expected` as a deprecated legacy column; active application flows must not read or write it, preserving historical data without destructive migrations.
