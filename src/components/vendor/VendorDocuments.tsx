@@ -1,5 +1,5 @@
-import { EXISTING_VENDOR_ENABLED } from '@/lib/existingVendorAvailability';
-import { ExistingVendorPaused } from '@/components/existing-vendor/ExistingVendorPaused';
+import { useExistingVendorVisibility } from '@/hooks/useExistingVendorVisibility';
+import { ExistingVendorVisibilityBoundary } from '@/components/existing-vendor/ExistingVendorVisibilityBoundary';
 import { useState, useEffect } from 'react';
 import { formatDate } from '@/lib/dateFormat';
 import { supabase } from '@/integrations/supabase/client';
@@ -84,7 +84,8 @@ function getFileIcon(mimeType: string | null) {
 }
 
 export function VendorDocuments(props: VendorDocumentsProps) {
-  if (!EXISTING_VENDOR_ENABLED && props.existingDocuments !== undefined) return <ExistingVendorPaused />;
+  const { visible: EXISTING_VENDOR_ENABLED } = useExistingVendorVisibility();
+  if (!EXISTING_VENDOR_ENABLED && props.existingDocuments !== undefined) return <ExistingVendorVisibilityBoundary><VendorDocumentsContent {...props} /></ExistingVendorVisibilityBoundary>;
   return <VendorDocumentsContent {...props} />;
 }
 

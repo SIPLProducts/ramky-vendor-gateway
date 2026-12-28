@@ -1,7 +1,6 @@
 import { functionErrorMessage } from '@/lib/functionErrors';
 import { EXISTING_VENDOR_PAUSE_MESSAGE } from '@/lib/existingVendorAvailability';
-import { EXISTING_VENDOR_ENABLED } from '@/lib/existingVendorAvailability';
-import { ExistingVendorPaused } from '@/components/existing-vendor/ExistingVendorPaused';
+import { ExistingVendorVisibilityBoundary } from '@/components/existing-vendor/ExistingVendorVisibilityBoundary';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
@@ -164,7 +163,8 @@ export default function VendorRegistration(props: VendorRegistrationProps) {
       return 'new';
     },
   });
-  if ((!EXISTING_VENDOR_ENABLED && props.registrationMode === 'existing') || (needsProcessCheck && check.data === 'existing')) return <ExistingVendorPaused />;
+  if (props.registrationMode === 'existing') return <ExistingVendorVisibilityBoundary><VendorRegistrationContent {...props} /></ExistingVendorVisibilityBoundary>;
+  if (needsProcessCheck && check.data === 'existing') return <ExistingVendorVisibilityBoundary><div role="alert" className="p-6">Please use the Existing Vendor registration link.</div></ExistingVendorVisibilityBoundary>;
   if (needsProcessCheck && check.isPending) return <div role="status" className="p-6">Checking invitation…</div>;
   if (needsProcessCheck && check.error) return <div role="alert" className="p-6">{check.error.message}</div>;
   return <VendorRegistrationContent {...props} />;

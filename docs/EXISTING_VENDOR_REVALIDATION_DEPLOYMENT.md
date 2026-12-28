@@ -8,6 +8,16 @@ For Quality/Production, back up the current frontend and function source, apply 
 
 Verify the Existing Vendor invitation tab, permission controls, secure links, approvals and reconciliation with an authorized Quality account. Check private document preview/upload on an editable test record; expired links must use the normal resend flow. Live SAP/KYC/email/DMS checks still require the Quality services. To pause again, disable both availability flags and apply the same three restrictive pause policies in a new migration; restoring an old frontend alone does not pause server actions.
 
+## Presentation-only visibility setting
+
+Admin Configuration → Screen Config → Existing Vendor Configuration now offers **Show Existing Vendor Screens** with its own Save Changes button. It defaults to On when no setting is saved. Off hides Existing Vendor navigation, invitation/on-behalf controls, registration, approvals/reconciliation, audit tabs, process badges/filters, permission controls and Existing Vendor API entries in SAP API Settings. It also excludes those entries from the screen's API export and test selection, and hides direct editing links. Re-enabling respects the same saved permissions.
+
+The setting is stored as `screen_config_existing_vendor` with `{ "visible": true }` or `{ "visible": false }` in the existing `portal_config` table. Existing administrator write rules are reused; no table, column, policy or migration is added. Each environment saves its own value. Functions remain enabled and existing authorization, document policies, API configuration and workflow routing are unchanged. This switch is not an API shutdown.
+
+For this visibility feature, deploy only the complete updated frontend built using Quality/Production's environment. No edge function deployment or container restart is needed, and no migration is needed. If the earlier restoration itself has not yet reached that server, follow its separate restoration rollout above. Open Screen Config, save Off, reload, verify direct links and SAP API entries, then save On and confirm the permitted screens return. Other sessions refresh their setting on page focus/reload. Do not modify or delete API configuration to hide it.
+
+Controlled browser checks verify save/reload, navigation on desktop/mobile, direct-link boundaries without process requests, invitation/audit/role controls, API rows/export/edit and retry after settings failure. Real Quality/Production rollout and a real administrator save remain environment-specific checks.
+
 ## What is included
 
 Process B is separate from New Vendor Onboarding. It adds:

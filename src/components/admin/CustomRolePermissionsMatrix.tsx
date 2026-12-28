@@ -1,4 +1,4 @@
-import { EXISTING_VENDOR_ENABLED, isAvailableScreen, editablePermissionChanges } from '@/lib/existingVendorAvailability';
+import { useExistingVendorVisibility } from '@/hooks/useExistingVendorVisibility';
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -19,13 +19,16 @@ interface Props {
 }
 
 export function CustomRolePermissionsMatrix({ customRoleId, onDirtyChange, onSaved, onCancel }: Props) {
+  const { visible: EXISTING_VENDOR_ENABLED, isAvailableScreen, editablePermissionChanges } = useExistingVendorVisibility();
   const { user } = useAuth();
   const { toast } = useToast();
   const [saved, setSaved] = useState<Record<string, boolean>>({});
   const [draft, setDraft] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [processView, setProcessView] = useState<'all' | 'new' | 'existing'>('all');
+  const [selectedProcessView, setProcessView] = useState<'all' | 'new' | 'existing'>('all');
+  const processView = !EXISTING_VENDOR_ENABLED && selectedProcessView === 'existing' ? 'all' : selectedProcessView;
+  useEffect(() => { if (!EXISTING_VENDOR_ENABLED) setProcessView('all'); }, [EXISTING_VENDOR_ENABLED]);
   const visibleScreens = SCREENS.filter((screen) => isAvailableScreen(screen.key) && (processView === 'all' || (VENDOR_PROCESS_SCREENS[processView] as readonly string[]).includes(screen.key)));
 
   useEffect(() => {
@@ -52,8 +55,8 @@ export function CustomRolePermissionsMatrix({ customRoleId, onDirtyChange, onSav
   }, [customRoleId]);
 
   const dirty = useMemo(
-    () => SCREENS.some((s) => !!draft[s.key] !== !!saved[s.key]),
-    [draft, saved],
+    () => SCREENS.some((s) => isAvailableScreen(s.key) && !!draft[s.key] !== !!saved[s.key]),
+    [draft, saved, EXISTING_VENDOR_ENABLED],
   );
 
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
@@ -95,7 +98,7 @@ export function CustomRolePermissionsMatrix({ customRoleId, onDirtyChange, onSav
       details: { custom_role_id: customRoleId, changes },
     });
 
-    setSaved({ ...draft });
+    setSaved((previous) => ({ ...previous, ...Object.fromEntries(changes.map((c) => [c.screen_key, c.can_access])) }));
     setSaving(false);
     toast({ title: 'Permissions saved', description: `${changes.length} change(s) applied.` });
     onSaved?.();

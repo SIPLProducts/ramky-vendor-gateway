@@ -1,4 +1,4 @@
-import { EXISTING_VENDOR_ENABLED } from '@/lib/existingVendorAvailability';
+import { useExistingVendorVisibility } from '@/hooks/useExistingVendorVisibility';
 import { ApiLoader } from "@/components/common/ApiLoader";
 import { PaginatedRecords } from '@/components/ui/paginated-records';
 import { formatDate, formatDateTime } from '@/lib/dateFormat';
@@ -64,6 +64,7 @@ const ALL_ROLES: AppRole[] = ['vendor', 'finance', 'purchase', 'approver', 'cust
 const ALL_TENANTS = '__all__';
 
 export default function UserManagement() {
+  const { visible: EXISTING_VENDOR_ENABLED } = useExistingVendorVisibility();
   const { user } = useAuth();
   const { data: tenantUserCounts = {} } = useTenantUserCounts();
   const { toast } = useToast();
@@ -74,7 +75,9 @@ export default function UserManagement() {
   const [customRoleRows, setCustomRoleRows] = useState<CustomRoleRow[]>([]);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('all');
-  const [processFilter, setProcessFilter] = useState<'all' | 'new' | 'existing'>('all');
+  const [selectedProcessFilter, setProcessFilter] = useState<'all' | 'new' | 'existing'>('all');
+  const processFilter = !EXISTING_VENDOR_ENABLED && selectedProcessFilter === 'existing' ? 'all' : selectedProcessFilter;
+  useEffect(() => { if (!EXISTING_VENDOR_ENABLED) setProcessFilter('all'); }, [EXISTING_VENDOR_ENABLED]);
   const [scopeTenantId, setScopeTenantId] = useState<string>(ALL_TENANTS);
   
   const [createOpen, setCreateOpen] = useState(false);

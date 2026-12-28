@@ -1,4 +1,6 @@
 import { ApiLoader } from "@/components/common/ApiLoader";
+import { useExistingVendorVisibility } from '@/hooks/useExistingVendorVisibility';
+import { visibleSapApiConfigs } from '@/lib/existingVendorAvailability';
 import { PaginatedRecords } from '@/components/ui/paginated-records';
 import { formatDateTime } from '@/lib/dateFormat';
 import { useMemo, useRef, useState } from "react";
@@ -30,7 +32,9 @@ import { supabase } from "@/integrations/supabase/client";
 
 export default function SapApiSettings() {
   const navigate = useNavigate();
-  const { data: configs, isLoading } = useSapApiConfigs();
+  const { data: allConfigs, isLoading } = useSapApiConfigs();
+  const visibility = useExistingVendorVisibility();
+  const configs = useMemo(() => visibleSapApiConfigs(allConfigs || [], visibility.visible), [allConfigs, visibility.visible]);
   const del = useDeleteSapApiConfig();
   const test = useTestSapConnection();
   const create = useCreateSapApiConfig();
@@ -82,6 +86,7 @@ export default function SapApiSettings() {
 
   return (
     <div className="space-y-6">
+      {visibility.error && <div role="alert" className="rounded-lg border p-4"><p>Unable to load Existing Vendor screen configuration. Existing Vendor entries remain hidden.</p><Button variant="outline" onClick={() => visibility.refetch()}>Retry</Button></div>}
       <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold">SAP API Settings</h1>

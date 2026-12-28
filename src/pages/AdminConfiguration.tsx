@@ -14,6 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ValidationConfigManager } from '@/components/admin/ValidationConfigManager';
 import { ValidationApiLogs } from '@/components/admin/ValidationApiLogs';
 import { ReportsScreenConfigCard } from '@/components/admin/ReportsScreenConfigCard';
+import { ExistingVendorScreenConfigCard } from '@/components/admin/ExistingVendorScreenConfigCard';
 import { DesignSettingsPanel } from '@/components/admin/DesignSettingsPanel';
 
 import {
@@ -501,6 +502,7 @@ export default function AdminConfiguration() {
         </TabsContent>
 
         <TabsContent value="screen">
+          <ExistingVendorScreenConfigCard />
           <ReportsScreenConfigCard />
         </TabsContent>
 

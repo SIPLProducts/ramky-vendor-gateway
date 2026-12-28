@@ -1,4 +1,4 @@
-import { EXISTING_VENDOR_ENABLED } from '@/lib/existingVendorAvailability';
+import { useExistingVendorVisibility } from '@/hooks/useExistingVendorVisibility';
 import { ApiLoader } from "@/components/common/ApiLoader";
 import { formatDateTime } from '@/lib/dateFormat';
 import { useEffect, useState } from 'react';
@@ -21,9 +21,12 @@ import {
 } from '@/components/ui/select';
 
 export default function AuditLogs() {
+  const { visible: EXISTING_VENDOR_ENABLED } = useExistingVendorVisibility();
   const [searchTerm, setSearchTerm] = useState('');
   const [actionFilter, setActionFilter] = useState<string>('all');
-  const [processTab, setProcessTab] = useState<'new' | 'existing'>('new');
+  const [selectedProcess, setProcessTab] = useState<'new' | 'existing'>('new');
+  const processTab = EXISTING_VENDOR_ENABLED ? selectedProcess : 'new';
+  useEffect(() => { if (!EXISTING_VENDOR_ENABLED) setProcessTab('new'); }, [EXISTING_VENDOR_ENABLED]);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const { data: logs, isLoading } = useAuditLogs();

@@ -1,4 +1,4 @@
-import { EXISTING_VENDOR_ENABLED, isAvailableScreen } from '@/lib/existingVendorAvailability';
+import { useExistingVendorVisibility } from '@/hooks/useExistingVendorVisibility';
 import { ApiLoader } from "@/components/common/ApiLoader";
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -64,8 +64,11 @@ export const VENDOR_PROCESS_SCREENS = {
 } as const;
 
 export default function RolePermissions({ tenantId = null, tenantLabel = 'All Tenants (Global)' }: Props) {
+  const { visible: EXISTING_VENDOR_ENABLED, isAvailableScreen } = useExistingVendorVisibility();
   const { user } = useAuth();
-  const [processView, setProcessView] = useState<'all' | 'new' | 'existing'>('all');
+  const [selectedProcessView, setProcessView] = useState<'all' | 'new' | 'existing'>('all');
+  const processView = !EXISTING_VENDOR_ENABLED && selectedProcessView === 'existing' ? 'all' : selectedProcessView;
+  useEffect(() => { if (!EXISTING_VENDOR_ENABLED) setProcessView('all'); }, [EXISTING_VENDOR_ENABLED]);
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [matrix, setMatrix] = useState<Matrix>({});

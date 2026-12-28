@@ -1,4 +1,4 @@
-import { isAvailableScreen } from '@/lib/existingVendorAvailability';
+import { useExistingVendorVisibility } from '@/hooks/useExistingVendorVisibility';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
@@ -108,6 +108,7 @@ const roleLabels: Record<string, string> = {
 };
 
 export function Sidebar({ userRole, userName, onSignOut, collapsed = false, onToggleCollapse }: SidebarProps) {
+  const { isAvailableScreen } = useExistingVendorVisibility();
   const location = useLocation();
   const navigate = useNavigate();
   const { can, loading: permsLoading } = useScreenPermissions();

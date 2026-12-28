@@ -1,4 +1,4 @@
-import { isAvailableScreen } from '@/lib/existingVendorAvailability';
+import { useExistingVendorVisibility } from '@/hooks/useExistingVendorVisibility';
 import { FileSpreadsheet } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
@@ -78,6 +78,7 @@ const drawerNavItems = [
 ];
 
 export function MobileHeader({ userName, userRole, onSignOut }: MobileHeaderProps) {
+  const { isAvailableScreen } = useExistingVendorVisibility();
   const initials = userName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
   const { isSubscribed, subscribe, permission } = usePushNotifications();
   const [notificationLoading, setNotificationLoading] = useState(false);

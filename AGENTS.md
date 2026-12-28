@@ -2,7 +2,7 @@
 
 - Resolve non-operational custom-role Dashboard data scope through authenticated SQL helpers, extend SELECT only and enforce restrictive write guards; keep operational scopes and write-authorizing visibility helpers unchanged so read-only access never becomes approval authority.
 
-- Gate the Existing Vendor extension with matching frontend/server availability controls and reversible bucket-specific write restrictions; preserve code, records and permission rows so temporary pauses never alter New Vendor behavior.
+- Resolve Existing Vendor screen visibility from the saved portal configuration through shared frontend hooks/boundaries; keep it separate from server availability and authorization so hiding screens/API entries never pauses functions or changes records, permissions or New Vendor behavior.
 
 - Keep `vendors.credit_period_expected` as a deprecated legacy column; active application flows must not read or write it, preserving historical data without destructive migrations.
 - Enforce Material Group for Vendors in both user interfaces and server-side buyer approval functions; Vendor Category remains optional.

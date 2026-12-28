@@ -1,4 +1,6 @@
 import { formatDateTime } from '@/lib/dateFormat';
+import { isExistingVendorApi } from '@/lib/existingVendorAvailability';
+import { ExistingVendorVisibilityBoundary } from '@/components/existing-vendor/ExistingVendorVisibilityBoundary';
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
@@ -27,6 +29,14 @@ import {
 } from "@/components/ui/alert-dialog";
 
 export default function SapApiConfigEdit() {
+  const { configId } = useParams<{ configId: string }>();
+  const { data: config, isLoading } = useSapApiConfig(configId);
+  if (isLoading || !config) return <div role="status" className="p-6">Loading API configuration…</div>;
+  if (isExistingVendorApi(config)) return <ExistingVendorVisibilityBoundary><SapApiConfigEditContent /></ExistingVendorVisibilityBoundary>;
+  return <SapApiConfigEditContent />;
+}
+
+function SapApiConfigEditContent() {
   const { configId } = useParams<{ configId: string }>();
   const navigate = useNavigate();
   const { data: config, isLoading } = useSapApiConfig(configId);

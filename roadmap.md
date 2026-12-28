@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Add saved Existing Vendor screen/API-entry visibility switch under Screen Config. Preserved server behavior/authorization and hidden permissions; passed 40 regression tests and controlled signed-in Chromium save/reload, desktop/mobile, direct-link/no-process-call, API list/export/edit, invitation/audit/role, permission and error-retry checks. Build OK; documented frontend-only rollout.
+- [ ] Verify a real administrator save and environment-specific Quality/Production rollout of the visibility setting; controlled browser saves used isolated responses and did not change live configuration. Awaiting authorized self-hosted access.
+
 - [x] Withdraw only the temporary Existing Vendor pause: enabled matching screen/server controls, applied migration 0014 removing only three temporary storage blocks, deployed all nine functions plus generic claim. Passed 36 focused Bun tests, 11 Deno authorization/process tests, typecheck, restored registration browser check and nine live invalid-caller checks; later updates retained.
 - [ ] Roll out Existing Vendor restoration to Quality/Production and verify authorized documents/SAP/KYC/email/DMS end-to-end; awaits self-hosted access and working test services. Follow docs/EXISTING_VENDOR_REVALIDATION_DEPLOYMENT.md.
 

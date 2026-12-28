@@ -1,4 +1,4 @@
-import { EXISTING_VENDOR_ENABLED } from '@/lib/existingVendorAvailability';
+import { useExistingVendorVisibility } from '@/hooks/useExistingVendorVisibility';
 import { ApiLoader } from "@/components/common/ApiLoader";
 import { useEffect, useState } from 'react';
 import { paginateItems } from '@/lib/pagination';
@@ -79,16 +79,17 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 const emailSchema = z.string().email('Please enter a valid email address');
 
 export default function AdminInvitations() {
+  const { visible: EXISTING_VENDOR_ENABLED, isPending: visibilityLoading, error: visibilityError } = useExistingVendorVisibility();
   const navigate = useNavigate();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isExistingDialogOpen, setIsExistingDialogOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const processTab = EXISTING_VENDOR_ENABLED && searchParams.get('process') === 'existing' ? 'existing' : 'new';
   useEffect(() => {
-    if (!EXISTING_VENDOR_ENABLED && searchParams.get('process') === 'existing') {
+    if (!visibilityLoading && !visibilityError && !EXISTING_VENDOR_ENABLED && searchParams.get('process') === 'existing') {
       setSearchParams((previous) => { previous.set('process', 'new'); return previous; }, { replace: true });
     }
-  }, [searchParams, setSearchParams]);
+  }, [EXISTING_VENDOR_ENABLED, visibilityLoading, visibilityError, searchParams, setSearchParams]);
   const setProcessTab = (value: 'new' | 'existing') => setSearchParams((previous) => { previous.set('process', value); return previous; });
   const [existingDialogMode, setExistingDialogMode] = useState<'invite' | 'on_behalf'>('invite');
   const [isCreateVendorOpen, setIsCreateVendorOpen] = useState(false);

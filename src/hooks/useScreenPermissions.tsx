@@ -1,9 +1,10 @@
-import { isAvailableScreen } from '@/lib/existingVendorAvailability';
+import { useExistingVendorVisibility } from '@/hooks/useExistingVendorVisibility';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 
 export function useScreenPermissions() {
+  const { isAvailableScreen } = useExistingVendorVisibility();
   const { user, userRole } = useAuth();
   const [allowed, setAllowed] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
