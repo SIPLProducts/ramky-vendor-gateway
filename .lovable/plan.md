@@ -1,31 +1,31 @@
-# Login Right-Panel Design Refresh
+# Login Right-Panel Visual Refresh
 
 ## Scope
 
-Update only the `/auth` login presentation in `src/pages/Auth.tsx` and login-specific design tokens/styles in `src/index.css`.
+Make a presentation-only update to the `/auth` right panel in `src/pages/Auth.tsx` and login-specific styles/tokens in `src/index.css`.
 
-Keep the left Ramky Group overview panel, its 58–60% / 40–42% desktop split, the complete uncropped artwork, existing sign-in logic, vendor-account handling, inactive-account handling, error messages, and Forgot Password dialog unchanged. No database, edge-function, route, or permission changes are needed.
+Keep every existing label, name, message, and behavior unchanged, including **Welcome**, **Sign in to your account**, **Email**, **Password**, **Sign In**, **Signing in...**, **Forgot password?**, the copyright line, and the support contact. Do not add Remember me, a staff-only message, new authentication behavior, or new form controls.
 
-## Right-panel design
+Keep the left Ramky Group overview panel, its 58–60% / 40–42% desktop split, and the complete uncropped artwork unchanged. No database, edge-function, route, or permission changes are needed.
 
-- Replace the current **Welcome** heading with **Login**, followed by **Sign in to your account**, centered as in the reference.
-- Use a centered, soft rounded authentication card with a subtle shadow and light background treatment similar to the attached design. Preserve comfortable spacing at desktop and mobile sizes.
-- Present Email and Password as pale, rounded input cards with the user/email and lock icons inside. Keep accessible Email and Password labels associated with the inputs, while using the reference’s clean visual presentation rather than the current heavy standalone-label layout.
-- Add the password visibility eye button with clear Show password / Hide password accessibility labels.
-- Add a subtle Ramky accent line beneath each input card, with a visible keyboard-focus state and no reliance on color alone for errors.
-- Place **Remember me** on the left and **Forgot password?** on the right in the same row. Remember me will remember only the email address for the next visit; it will never store the password or alter the existing secure session rules.
-- Replace the blue button with a full-width **SIGN IN** button using a Ramky-inspired blue-to-green gradient, white lettering, subtle shadow, and a slightly deeper hover/focus treatment. Keep the existing loading state and disabled behavior.
-- Add **Authorised RESL staff only** beneath the button as shown in the reference. Retain the existing copyright and support contact below the card in a quieter footer style.
+## Visual changes
+
+- Refine the right panel into a centered, soft rounded card with a subtle shadow and light background treatment inspired by the attached reference.
+- Style the existing Email and Password fields as pale rounded input cards, retaining their current labels and Mail/Lock icons.
+- Add a subtle Ramky accent underline beneath each input card and a clear keyboard-focus treatment.
+- Restyle the existing **Sign In** button as a full-width Ramky-inspired blue-to-green gradient with readable light lettering, a subtle shadow, and a deeper hover/focus state. Keep its current text, loading state, and disabled behavior.
+- Improve spacing, alignment, typography, and responsive behavior while retaining the existing error/success alerts and Forgot Password dialog.
+- Keep the existing footer content unchanged, only refining its visual hierarchy.
 
 ## Styling implementation
 
 - Define login-specific HSL tokens for the Ramky blue, green, input surface, accent line, and gradient in `src/index.css`; consume them through reusable login classes and existing semantic foreground/muted tokens.
 - Do not introduce hardcoded `text-white`, `bg-black`, or other custom color classes in the component.
 - Keep the rest of the application’s theme and the existing `.login-theme` isolation intact.
-- Ensure responsive behavior: full-width form on small screens, no horizontal overflow, readable controls, and the left artwork remains hidden only where it is already hidden.
+- Ensure small-screen layouts remain full-width and readable without horizontal overflow.
 
 ## Verification
 
-- Check the page in the running browser at desktop and mobile widths against the attached reference: heading, input cards/icons, accent lines, Remember me/Forgot password row, gradient button, staff-only line, and footer.
-- Verify password visibility, email-only Remember me behavior, validation errors, loading state, Forgot Password dialog, and successful sign-in navigation without changing authentication rules.
-- Confirm keyboard focus, accessible names, contrast, and no page errors; review the latest build/typecheck result after the changes.
+- Compare the running `/auth` page with the attached reference at desktop and mobile widths, while confirming that all existing text remains unchanged.
+- Exercise email/password validation, loading state, Forgot Password dialog, and successful sign-in navigation to confirm the visual work did not change behavior.
+- Check keyboard focus, accessible names, contrast, and page errors; review the latest build/typecheck result after the changes.
