@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 
-import { Mail, Lock, Loader2, AlertCircle, ArrowRight } from 'lucide-react';
+import { Mail, Lock, Loader2, AlertCircle } from 'lucide-react';
 import { z } from 'zod';
 import ramkyGroupOverview from '@/assets/ramky-group-overview.jpeg';
 import { ForgotPasswordDialog } from '@/components/auth/ForgotPasswordDialog';
@@ -82,7 +82,7 @@ export default function Auth() {
   }
 
   return (
-    <div className="login-theme relative min-h-screen flex flex-col md:flex-row overflow-hidden bg-gradient-to-br from-[hsl(210_60%_98%)] via-[hsl(205_55%_96%)] to-[hsl(210_40%_99%)]">
+    <div className="login-theme login-page relative min-h-screen flex flex-col md:flex-row overflow-hidden bg-gradient-to-br from-[hsl(210_60%_98%)] via-[hsl(205_55%_96%)] to-[hsl(210_40%_99%)]">
 
       {/* Left Panel — Branding */}
       <div className="relative hidden md:flex md:w-[58%] lg:w-[60%] items-center justify-center bg-white overflow-hidden">
@@ -96,19 +96,19 @@ export default function Auth() {
 
 
       {/* Right Panel — Auth Form */}
-      <div className="relative w-full md:w-[42%] lg:w-[40%] flex flex-col justify-center p-6 md:p-12">
+      <div className="login-panel relative w-full md:w-[42%] lg:w-[40%] flex flex-col justify-center p-6 md:p-12">
         <div className="w-full max-w-md mx-auto">
 
 
 
-          <Card className="border-0 shadow-xl">
-            <CardHeader className="text-center pb-2">
-              <CardTitle className="text-2xl">Welcome</CardTitle>
-              <CardDescription>
+          <Card className="login-card border-0">
+            <CardHeader className="login-card-header text-center pb-2">
+              <CardTitle className="login-title text-2xl">Welcome</CardTitle>
+              <CardDescription className="login-subtitle">
                 Sign in to your account
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="login-card-content">
               {error && (
                 <Alert variant="destructive" className="mb-4">
                   <AlertCircle className="h-4 w-4" />
@@ -140,40 +140,40 @@ export default function Auth() {
               <div className="w-full">
                 <div>
 
-                  <form onSubmit={handleLogin} className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="login-email">Email</Label>
+                  <form onSubmit={handleLogin} className="login-form space-y-4">
+                    <div className="login-field space-y-2">
+                      <Label htmlFor="login-email" className="login-field-label">Email</Label>
                       <div className="relative">
-                        <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Mail className="login-input-icon absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input
                           id="login-email"
                           type="email"
                           placeholder="you@company.com"
                           value={loginEmail}
                           onChange={(e) => setLoginEmail(e.target.value)}
-                          className="pl-10"
+                          className="login-input pl-10"
                           required
                         />
                       </div>
                     </div>
 
-                    <div className="space-y-2">
-                      <Label htmlFor="login-password">Password</Label>
+                    <div className="login-field space-y-2">
+                      <Label htmlFor="login-password" className="login-field-label">Password</Label>
                       <div className="relative">
-                        <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Lock className="login-input-icon absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input
                           id="login-password"
                           type="password"
                           placeholder="••••••••"
                           value={loginPassword}
                           onChange={(e) => setLoginPassword(e.target.value)}
-                          className="pl-10"
+                          className="login-input pl-10"
                           required
                         />
                       </div>
                     </div>
 
-                    <Button type="submit" className="w-full gap-2" disabled={isLoading}>
+                    <Button type="submit" className="login-submit w-full gap-2" disabled={isLoading}>
                       {isLoading ? (
                         <>
                           <Loader2 className="h-4 w-4 animate-spin" />
@@ -182,12 +182,11 @@ export default function Auth() {
                       ) : (
                         <>
                           Sign In
-                          <ArrowRight className="h-4 w-4" />
                         </>
                       )}
                     </Button>
 
-                    <div className="text-center">
+                    <div className="login-forgot text-center">
                       <button
                         type="button"
                         onClick={() => setForgotOpen(true)}
@@ -202,10 +201,10 @@ export default function Auth() {
             </CardContent>
           </Card>
 
-          <p className="text-center text-sm text-muted-foreground mt-6">
+          <p className="login-footer text-center text-sm text-muted-foreground mt-6">
             © 2026 Sharvi Infotech Private Limited. All rights reserved.
           </p>
-          <p className="text-center text-sm text-muted-foreground mt-2">
+          <p className="login-footer text-center text-sm text-muted-foreground mt-2">
             For any queries or support, please contact:{" "}
             <a href="mailto:vyapaarsupport@ramky.com" className="text-primary hover:underline">
               vyapaarsupport@ramky.com

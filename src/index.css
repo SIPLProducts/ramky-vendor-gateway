@@ -190,6 +190,15 @@
   --ring: 210 100% 40%;
   --accent: 187 85% 43%;
   --accent-foreground: 0 0% 100%;
+  --login-brand-blue: 204 88% 36%;
+  --login-brand-teal: 174 70% 38%;
+  --login-brand-green: 151 72% 36%;
+  --login-input: 210 100% 97%;
+  --login-input-border: 210 35% 88%;
+  --login-card: 0 0% 100%;
+  --login-card-border: 210 30% 92%;
+  --login-button-foreground: 0 0% 100%;
+  --login-gradient: linear-gradient(115deg, hsl(var(--login-brand-blue)) 0%, hsl(var(--login-brand-teal)) 52%, hsl(var(--login-brand-green)) 100%);
 }
 
 @layer base {
@@ -760,3 +769,138 @@ textarea::placeholder {
 @keyframes rbl-reveal-3 { 0%,40%{opacity:0;transform:var(--rbl-from)} 52%,86%{opacity:1;transform:none} 96%,100%{opacity:0;transform:none} }
 @keyframes rbl-reveal-4 { 0%,50%{opacity:0;transform:var(--rbl-from)} 64%,86%{opacity:1;transform:none} 96%,100%{opacity:0;transform:none} }
 @media (prefers-reduced-motion: reduce) { .rbl-layer { animation: none; opacity: 1; } }
+
+
+@layer components {
+  .login-page {
+    background: radial-gradient(circle at 78% 42%, hsl(var(--login-brand-blue) / 0.08), transparent 34%), hsl(var(--background));
+  }
+
+  .login-panel::before {
+    content: '';
+    position: absolute;
+    width: min(42rem, 90vw);
+    aspect-ratio: 1;
+    border-radius: 9999px;
+    background: radial-gradient(circle, hsl(var(--login-card) / 0.82), hsl(var(--login-card) / 0.18) 68%, transparent 72%);
+    pointer-events: none;
+  }
+
+  .login-panel > * {
+    position: relative;
+  }
+
+  .login-theme .login-card {
+    --card-header-size: 2rem;
+    border: 1px solid hsl(var(--login-card-border));
+    border-radius: 1.5rem;
+    background: hsl(var(--login-card) / 0.94);
+    box-shadow: 0 24px 60px -34px hsl(var(--login-brand-blue) / 0.42), var(--shadow-md);
+    backdrop-filter: blur(10px);
+  }
+
+  .login-card-header {
+    padding-top: 2rem;
+  }
+
+  .login-title {
+    color: hsl(var(--foreground));
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+  }
+
+  .login-subtitle {
+    margin-top: 0.5rem;
+    color: hsl(var(--muted-foreground));
+    font-size: 0.95rem;
+  }
+
+  .login-card-content {
+    padding: 1.5rem 2rem 2rem;
+  }
+
+  .login-form {
+    margin-top: 0.5rem;
+  }
+
+  .login-field-label {
+    color: hsl(var(--foreground));
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .login-theme .login-input {
+    height: 3.25rem;
+    border: 1px solid hsl(var(--login-input-border));
+    border-bottom: 2px solid hsl(var(--login-brand-blue));
+    border-radius: 0.75rem 0.75rem 0.35rem 0.35rem;
+    background: hsl(var(--login-input));
+    box-shadow: 0 5px 14px -12px hsl(var(--login-brand-blue) / 0.55);
+    transition: border-color var(--transition-base), box-shadow var(--transition-base), background var(--transition-base);
+  }
+
+  .login-theme .login-input:focus-visible {
+    border-color: hsl(var(--login-brand-green));
+    box-shadow: 0 0 0 3px hsl(var(--login-brand-green) / 0.16), 0 5px 14px -12px hsl(var(--login-brand-blue) / 0.55);
+    outline: none;
+  }
+
+  .login-theme .login-input-icon {
+    color: hsl(var(--login-brand-blue));
+  }
+
+  .login-theme .login-submit {
+    min-height: 3rem;
+    border: 0;
+    border-radius: 0.75rem;
+    background: var(--login-gradient);
+    color: hsl(var(--login-button-foreground));
+    box-shadow: 0 12px 24px -14px hsl(var(--login-brand-blue) / 0.75);
+    font-weight: 600;
+    letter-spacing: 0.035em;
+    transition: filter var(--transition-base), box-shadow var(--transition-base), transform var(--transition-base);
+  }
+
+  .login-theme .login-submit:hover:not(:disabled) {
+    background: var(--login-gradient);
+    box-shadow: 0 16px 28px -14px hsl(var(--login-brand-green) / 0.7);
+    filter: brightness(0.94);
+    transform: translateY(-1px);
+  }
+
+  .login-theme .login-submit:focus-visible {
+    box-shadow: 0 0 0 3px hsl(var(--login-brand-green) / 0.24), 0 12px 24px -14px hsl(var(--login-brand-blue) / 0.75);
+  }
+
+  .login-theme .login-submit:disabled {
+    opacity: 0.65;
+  }
+
+  .login-forgot button {
+    color: hsl(var(--login-brand-blue));
+    font-weight: 500;
+  }
+
+  .login-footer {
+    line-height: 1.6;
+  }
+}
+
+@media (max-width: 767px) {
+  .login-card-header {
+    padding-top: 1.5rem;
+  }
+
+  .login-card-content {
+    padding: 1.25rem 1.25rem 1.5rem;
+  }
+
+  .login-theme .login-card {
+    --card-header-size: 1.75rem;
+  }
+
+  .login-title {
+    font-size: 1.75rem;
+  }
+}
