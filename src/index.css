@@ -929,6 +929,7 @@ textarea::placeholder {
     --input-font-size: 12px;
     --label-font-size: 12px;
     --btn-font-size: 12px;
+    font-family: var(--font-sans, "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
     font-size: 12px;
     line-height: 1.45;
     letter-spacing: normal;
@@ -985,30 +986,35 @@ textarea::placeholder {
   .existing-vendor-compact table th { height: 30px; padding: 5px 8px; font-size: 12px; white-space: nowrap; letter-spacing: normal; }
   .existing-vendor-compact table td { padding: 6px 8px; font-size: 12px; line-height: 1.4; }
   /* Review tables have bounded columns: long values never enlarge the page. */
-  .existing-vendor-review { font-family: inherit; }
+  .existing-vendor-compact :is(table,th,td,button,input,textarea,select), .existing-vendor-review-tooltip { font-family: var(--font-sans, "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif); }
+  .existing-vendor-review-tooltip { font-weight: 400; letter-spacing: normal; }
   .existing-vendor-review .existing-vendor-card-header { --card-header-pad-t: 8px; --card-header-pad-b: 8px; }
   .existing-vendor-review .existing-vendor-card-header p { font-size: 12px; line-height: 1.4; }
   .existing-vendor-review table { table-layout: fixed; width: 100%; }
   .existing-vendor-review table th, .existing-vendor-review table td { font-size: 11px; padding: 5px 6px; white-space: nowrap; letter-spacing: normal; vertical-align: middle; }
   .existing-vendor-review table [class*="rounded-full"] { font-size: 11px; white-space: nowrap; padding: 1px 7px; letter-spacing: normal; }
-  .existing-vendor-comparison-table { min-width: 880px; }
-  .existing-vendor-comparison-table :is(th,td):nth-child(1) { width: 11%; }
-  .existing-vendor-comparison-table :is(th,td):nth-child(2) { width: 17%; }
-  .existing-vendor-comparison-table :is(th,td):nth-child(3) { width: 19%; }
-  .existing-vendor-comparison-table :is(th,td):nth-child(4) { width: 11%; }
-  .existing-vendor-comparison-table :is(th,td):nth-child(5) { width: 27%; }
-  .existing-vendor-comparison-table :is(th,td):nth-child(6) { width: 15%; }
-  .existing-vendor-additional-table { min-width: 720px; }
-  .existing-vendor-additional-table :is(th,td):nth-child(1) { width: 18%; }
-  .existing-vendor-additional-table :is(th,td):nth-child(2), .existing-vendor-additional-table :is(th,td):nth-child(3) { width: 25%; }
-  .existing-vendor-additional-table :is(th,td):nth-child(4) { width: 13%; }
-  .existing-vendor-additional-table :is(th,td):nth-child(5) { width: 19%; }
+  .existing-vendor-comparison-table { min-width: 1320px; }
+  .existing-vendor-comparison-table :is(th,td):nth-child(1) { width: 9%; }
+  .existing-vendor-comparison-table :is(th,td):nth-child(2) { width: 13%; }
+  .existing-vendor-comparison-table :is(th,td):nth-child(3) { width: 14%; }
+  .existing-vendor-comparison-table :is(th,td):nth-child(4) { width: 8%; }
+  .existing-vendor-comparison-table :is(th,td):nth-child(5) { width: 13%; }
+  .existing-vendor-comparison-table :is(th,td):nth-child(6) { width: 10%; }
+  .existing-vendor-comparison-table :is(th,td):nth-child(7) { width: 10%; }
+  .existing-vendor-comparison-table :is(th,td):nth-child(8) { width: 10%; }
+  .existing-vendor-comparison-table :is(th,td):nth-child(9) { width: 13%; }
+  .existing-vendor-additional-table { min-width: 1180px; }
+  .existing-vendor-additional-table :is(th,td):nth-child(1) { width: 12%; }
+  .existing-vendor-additional-table :is(th,td):nth-child(2), .existing-vendor-additional-table :is(th,td):nth-child(3) { width: 17%; }
+  .existing-vendor-additional-table :is(th,td):nth-child(4) { width: 9%; }
+  .existing-vendor-additional-table :is(th,td):nth-child(5) { width: 11%; }
+  .existing-vendor-additional-table :is(th,td):nth-child(6) { width: 10%; }
+  .existing-vendor-additional-table :is(th,td):nth-child(7) { width: 11%; }
+  .existing-vendor-additional-table :is(th,td):nth-child(8) { width: 13%; }
   .existing-vendor-review-value { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
   .existing-vendor-review-value:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 1px; }
   .existing-vendor-kyc-cell { display: grid; gap: 3px; min-width: 0; }
-  .existing-vendor-kyc-meta, .existing-vendor-kyc-result, .existing-vendor-ack-action { display: flex; align-items: center; gap: 4px; min-width: 0; }
-  .existing-vendor-kyc-meta { color: hsl(var(--muted-foreground)); }
-  .existing-vendor-kyc-meta > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .existing-vendor-kyc-result, .existing-vendor-ack-action { display: flex; align-items: center; gap: 4px; min-width: 0; }
   .existing-vendor-kyc-result { flex-wrap: wrap; row-gap: 2px; font-size: 10px; }
   .existing-vendor-review button.existing-vendor-review-info { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex-shrink: 0; border: none; background: transparent; color: hsl(var(--existing-action-blue)); padding: 0; }
   .existing-vendor-review .existing-vendor-ack-action > button { height: 28px; font-size: 11px; padding: 0 7px; }
