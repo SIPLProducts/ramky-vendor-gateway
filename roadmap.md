@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Refine Existing Vendor font weights and move long section instructions onto white surfaces. Passed 31 focused tests and controlled Chromium queue/review/DMS/saved-preview checks at 943/1084/1280px, 400 help text, 500 section/table headings, sidebar font equality and help-text contrast. Saved review rules unchanged; fictional records only.
+
 - [x] Show Approval Route and Vendor Data/DMS progress in Reconciliation Queue; exclude completed records while retaining All Existing Vendor history. Passed 31 focused tests and controlled Chromium route/search/refresh/completion/All Existing Vendor checks with fictional records. Reconciliation function deployed; no live record status changes.
 
 - [x] Hide Acknowledged On in field tables/saved previews and correct scoped action-colored button hover/focus while preserving saved dates, primary gradients and disabled Sync. Passed 27 existing review tests and controlled Chromium checks of hidden headers/cell alignment, saved preview, red Clear Selection, blue View, teal Download and white hover/focus text with unchanged selection cleanup. Fictional records only; build OK.
