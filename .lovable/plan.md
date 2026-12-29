@@ -2,13 +2,20 @@
 
 ## What you asked
 
-You asked whether the submitted value and the KYC value are the same. For reference **20261216003** they are:
+You asked whether the submitted value and the KYC value are the same. For reference **20261216003** they are, on every field:
 
-- Vendor submitted Legal Name: **Sri Krishna Harsha Hydraulics**
-- GST KYC returned: **Sri Krishna Harsha Hydraulics** — same
-- PAN KYC returned: **KOTA SRINIVAS** — the proprietor's personal name, a different field
+| Field | Vendor Submitted | KYC Returned | Same? |
+| --- | --- | --- | --- |
+| Legal Name | Sri Krishna Harsha Hydraulics | Sri Krishna Harsha Hydraulics (GST) | Yes |
+| Trade Name | SRI KRISHNA HARSHA HYDRAULICS | SRI KRISHNA HARSHA HYDRAULICS (GST) | Yes |
+| GSTIN | 37BOWPK7801Q1ZW | 37BOWPK7801Q1ZW (GST) | Yes |
+| PAN | BOWPK7801Q | BOWPK7801Q (PAN) | Yes |
+| MSME Number | not filled | not filled | Both empty |
+| Account Number / IFSC | filled | same value (Bank) | Yes |
 
-The popup showed "KOTA SRINIVAS" under Legal Name because the code reads the PAN holder name for that field instead of the GST business name. This plan fixes that source selection and puts the values in the table so you can see them without opening a popup.
+The only mismatch was on screen: the popup showed **KOTA SRINIVAS** under Legal Name because the code reads the PAN holder's personal name for that field instead of the GST business name. That name belongs to the PAN check, not to the Legal Name comparison.
+
+This plan fixes that source selection and puts the values in the table so you can see them without opening a popup. They are not always the same — that is why the comparison stays — but for this vendor every field agrees.
 
 ## Changes
 
