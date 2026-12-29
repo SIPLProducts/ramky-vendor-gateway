@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Add inline saved KYC details and separate PAN/MSME/bank name rows, MSME Yes/No display, preserved nineteen acknowledgements, action-specific colors and gradient headers. Passed 36 focused tests and controlled signed-in browser checks using fictional data and simulated screen permissions. Quality/Production rollout and original-provider-response verification await self-hosted access; DMS API remains pending.
+
 - [x] Add All Existing Vendor saved read-only review preview, remove Compare, fix icon hover/focus tooltips, green acknowledged rows without repeat buttons, narrower scoped sidebar and blue-to-green buttons. Passed 34 focused tests and controlled Chromium saved-only request, reviewer/remark, evidence/document preview, completion, error/retry, pagination/filter return, desktop/mobile and sidebar isolation checks; build OK. Real account cannot access All Existing Vendor, so populated checks used fictional responses and simulated screen permissions without live data changes.
 - [ ] Roll out saved review preview and visual refinements to Quality/Production and verify real authorized records; awaits self-hosted access. DMS sending remains blocked on the API contract.
 

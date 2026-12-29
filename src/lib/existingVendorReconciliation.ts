@@ -76,15 +76,47 @@ export function displayValue(field: ReviewField, value: unknown): string {
   return field === 'account_number' || field === 'ifsc_code' ? `••••${text.length > 4 ? text.slice(-4) : ''}` : text;
 }
 export function kycValue(record: Revalidation, field: CoreField): { verified: boolean; value: unknown } {
-  const section = field === 'account_number' || field === 'ifsc_code' ? 'bank' : field === 'msme_number' ? 'msme' : field === 'gstin' || field === 'trade_name' ? 'gst' : 'pan';
+  const section = field === 'account_number' || field === 'ifsc_code' ? 'bank' : field === 'msme_number' ? 'msme' : field === 'gstin' || field === 'trade_name' || field === 'legal_name' ? 'gst' : 'pan';
   const entry = record.kyc_api_results?.[section] || record.kyc_api_results?.[field];
   if (!entry) return { verified: false, value: '' };
   const keyByField: Record<CoreField, string[]> = {
-    legal_name: ['name', 'legal_name', 'holder_name'], trade_name: ['trade_name', 'tradeName'], pan: ['pan', 'number'], gstin: ['gstin'], msme_number: ['msme', 'udyamNumber'], account_number: ['account', 'accountNumber'], ifsc_code: ['ifsc', 'ifsc_code', 'ifscCode'],
+    legal_name: ['legal_name', 'legalName', 'name'], trade_name: ['trade_name', 'tradeName'], pan: ['pan', 'number'], gstin: ['gstin'], msme_number: ['msme', 'udyamNumber'], account_number: ['account', 'accountNumber'], ifsc_code: ['ifsc', 'ifsc_code', 'ifscCode'],
   };
   let value = entry.value;
-  for (const key of keyByField[field]) value = value || entry.input?.[key] || entry.data?.[key];
+  for (const key of keyByField[field]) value = value || entry.data?.[key] || entry.input?.[key];
   return { verified: entry.verified === true, value: value || '' };
+}
+export type NameDisplayField = 'pan_holder_name' | 'msme_entity_name';
+export function msmeNameApplicable(record: Revalidation): boolean {
+  return record.vendor_submitted_data?.statutory?.isMsmeRegistered === true;
+}
+export function submittedReviewName(record: Revalidation, field: NameDisplayField): unknown {
+  if (field === 'msme_entity_name') return msmeNameApplicable(record) ? record.vendor_submitted_data?.statutory?.msmeEnterpriseName || '' : '';
+  return record.vendor_submitted_data?.statutory?.panHolderName || '';
+}
+export function savedKycDisplay(record: Revalidation, field: CoreField | NameDisplayField | 'account_holder_name') {
+  const section = ['account_holder_name', 'account_number', 'ifsc_code'].includes(field) ? 'bank' : ['msme_entity_name', 'msme_number'].includes(field) ? 'msme' : ['legal_name', 'trade_name', 'gstin'].includes(field) ? 'gst' : 'pan';
+  const entry = record.kyc_api_results?.[section];
+  const source = { gst: 'GST', pan: 'PAN', bank: 'Bank', msme: 'MSME' }[section];
+  const keys: Record<string, string[]> = {
+    legal_name: ['legal_name', 'legalName', 'name'], trade_name: ['trade_name', 'tradeName'], gstin: ['gstin'], pan: ['pan', 'number'],
+    pan_holder_name: ['name', 'holder_name', 'holderName'], msme_entity_name: ['name', 'enterprise_name', 'enterpriseName'],
+    account_holder_name: ['account_holder_name', 'accountHolderName', 'name', 'beneficiary_name'],
+    msme_number: ['msme', 'udyamNumber'], account_number: ['account', 'accountNumber'], ifsc_code: ['ifsc', 'ifsc_code', 'ifscCode'],
+  };
+  const read = (data: any) => keys[field].map(key => data?.[key]).find(value => typeof value === 'string' && value.trim()) || '';
+  const applicable = field !== 'msme_entity_name' || msmeNameApplicable(record);
+  if (!applicable || entry?.skipped === true) return { value: '', source, origin: 'Skipped', status: 'Not Applicable', comparison: 'Not Applicable' };
+  const dataValue = read(entry?.data);
+  const inputValue = read(entry?.input);
+  // Legacy snapshots are built from the form, not an independently retained provider response.
+  const snapshot = record.vendor_submitted_data?.formFormat === 'vendor_registration_v1' || !!record.vendor_submitted_data?.organization;
+  const value = field === 'account_holder_name' ? dataValue : dataValue || entry?.value || inputValue || '';
+  const origin = !value ? 'No saved response value' : snapshot ? 'Form-derived snapshot' : dataValue ? 'Saved evidence data' : entry?.value ? 'Saved evidence value' : 'Request input only';
+  const submitted = field === 'pan_holder_name' || field === 'msme_entity_name' ? submittedReviewName(record, field) : sourceValue(record.vendor_submitted_data, field);
+  const comparison = valueComparison(value, submitted);
+  const status = !snapshot && origin !== 'Request input only' && !!value && entry?.verified === true && comparison === 'Matched' ? 'Verified' : 'Pending';
+  return { value, source, origin, status, comparison };
 }
 export type Result = 'match' | 'sap_mismatch' | 'change_detected' | 'not_verified' | 'clarification_requested';
 export function compareField(record: Revalidation, field: CoreField) {

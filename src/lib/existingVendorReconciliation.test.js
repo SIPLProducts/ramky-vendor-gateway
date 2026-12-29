@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { FIELDS, REVIEW_FIELDS, normalize, displayValue, compareField, reconciliationReadiness, sourceValue, kycValue, valueComparison, fieldEvidence, reviewComparison, acknowledgedFieldCount, allFieldsAcknowledged, dataVerificationStatus, overallReviewStatus, eligibleDocumentIds, retainEligibleSelections, verificationStatus, documentSyncStatus, reviewLoadAction } from './existingVendorReconciliation.ts';
+import { FIELDS, REVIEW_FIELDS, normalize, displayValue, compareField, reconciliationReadiness, sourceValue, kycValue, valueComparison, fieldEvidence, reviewComparison, acknowledgedFieldCount, allFieldsAcknowledged, dataVerificationStatus, overallReviewStatus, eligibleDocumentIds, retainEligibleSelections, verificationStatus, documentSyncStatus, reviewLoadAction, savedKycDisplay, submittedReviewName, msmeNameApplicable } from './existingVendorReconciliation.ts';
 const base = () => ({ id: 'one', status: 'under_review', sap_master_snapshot: {}, current_sap_snapshot: {}, vendor_submitted_data: {}, kyc_api_results: {}, reconciliation_decisions: {} });
 describe('Existing Vendor Comparison', () => {
   test('read-only previews load saved details instead of refreshing SAP comparison', () => {
@@ -168,5 +168,37 @@ describe('Nineteen-field acknowledgement and completion', () => {
     expect(dataVerificationStatus(r)).toBe('Verified');
     expect(overallReviewStatus(r)).toBe('Completed');
     expect(acknowledgedFieldCount(r)).toBe(0);
+  });
+});
+
+
+describe('Inline saved KYC name display', () => {
+  test('Legal Name uses GST business name, not the PAN personal name', () => {
+    const r = base(); r.kyc_api_results = { gst: { verified: true, data: { legal_name: 'Business' } }, pan: { verified: true, data: { name: 'Person' } } };
+    expect(kycValue(r, 'legal_name').value).toBe('Business');
+    expect(savedKycDisplay(r, 'pan_holder_name').value).toBe('Person');
+  });
+  test('MSME Yes displays the enterprise name', () => {
+    const r = base(); r.vendor_submitted_data.statutory = { isMsmeRegistered: true, msmeEnterpriseName: 'Enterprise' };
+    expect(msmeNameApplicable(r)).toBe(true); expect(submittedReviewName(r, 'msme_entity_name')).toBe('Enterprise');
+  });
+  test('MSME No suppresses stale names and never reports a verified match', () => {
+    const r = base(); r.vendor_submitted_data.statutory = { isMsmeRegistered: false, msmeEnterpriseName: 'Stale' };
+    r.kyc_api_results.msme = { verified: true, data: { name: 'Stale' } };
+    expect(submittedReviewName(r, 'msme_entity_name')).toBe(''); expect(savedKycDisplay(r, 'msme_entity_name').value).toBe('');
+    expect(savedKycDisplay(r, 'msme_entity_name').status).toBe('Not Applicable');
+  });
+  test('bank request holder name is not presented as returned evidence', () => {
+    const r = base(); r.kyc_api_results.bank = { verified: true, input: { name: 'Input Name' } };
+    expect(savedKycDisplay(r, 'account_holder_name').value).toBe(''); expect(savedKycDisplay(r, 'account_holder_name').status).toBe('Pending');
+  });
+  test('bank evidence holder name is displayed independently of the submitted name', () => {
+    const r = base(); r.vendor_submitted_data.bank = { accountHolderName: 'Submitted' }; r.kyc_api_results.bank = { verified: true, data: { account_holder_name: 'Returned' } };
+    expect(savedKycDisplay(r, 'account_holder_name').value).toBe('Returned'); expect(savedKycDisplay(r, 'account_holder_name').comparison).toBe('Different');
+  });
+  test('form-derived snapshots do not imply an independently verified API response', () => {
+    const r = base(); r.vendor_submitted_data = { formFormat: 'vendor_registration_v1', organization: { legalName: 'Business' } }; r.kyc_api_results.gst = { verified: true, data: { legal_name: 'Business' } };
+    expect(savedKycDisplay(r, 'legal_name').status).toBe('Pending'); expect(savedKycDisplay(r, 'legal_name').origin).toBe('Form-derived snapshot');
+    expect(REVIEW_FIELDS.length).toBe(19);
   });
 });

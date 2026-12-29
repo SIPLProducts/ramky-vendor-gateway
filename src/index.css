@@ -945,15 +945,33 @@ textarea::placeholder {
   .existing-vendor-compact input:not([type=checkbox]), .existing-vendor-compact [role=combobox] { height: 34px; font-size: 12px; }
   .existing-vendor-compact button { font-size: 12px; }
   .existing-vendor-screen { --screen-pad-t: 12px; --screen-pad-r: 12px; --screen-pad-b: 12px; --screen-pad-l: 12px; }
-  .existing-vendor-compact button:not([role]):not(.bg-destructive):not([data-destructive]) {
-    background: linear-gradient(110deg, hsl(var(--existing-action-blue)), hsl(var(--existing-action-green))) !important;
-    color: hsl(var(--existing-action-foreground)) !important;
-    border-color: hsl(var(--existing-action-blue) / 0.3);
-    box-shadow: 0 2px 5px hsl(var(--existing-action-blue) / 0.12);
-    transition: filter 150ms ease, box-shadow 150ms ease;
+  .existing-vendor-compact { --existing-action-indigo: 244 62% 48%; --existing-action-neutral: 215 18% 38%; --existing-action-teal: 177 72% 28%; --action-tone: var(--existing-action-neutral); }
+  .existing-vendor-compact button:not([role]):not(.bg-destructive) {
+    background: hsl(var(--card)); color: hsl(var(--action-tone)); border: 1px solid hsl(var(--action-tone) / .24); box-shadow: none;
   }
+  .existing-vendor-compact button[data-existing-action=view] { --action-tone: var(--existing-action-blue); }
+  .existing-vendor-compact button[data-existing-action=compare] { --action-tone: var(--existing-action-indigo); }
+  .existing-vendor-compact button[data-existing-action=comments], .existing-vendor-compact button[data-existing-action=download] { --action-tone: var(--existing-action-teal); }
+  .existing-vendor-compact button.existing-vendor-icon { background: hsl(var(--action-tone) / .09); }
+  .existing-vendor-compact button[data-existing-action=acknowledge], .existing-vendor-compact button[data-existing-action=sync] {
+    --action-tone: var(--existing-action-green);
+    background: linear-gradient(110deg, hsl(var(--existing-action-green)), hsl(var(--existing-action-teal))) !important;
+    color: hsl(var(--existing-action-foreground)) !important;
+  }
+  .existing-vendor-compact button[data-existing-action=sync] { background: linear-gradient(110deg, hsl(var(--existing-action-blue)), hsl(var(--existing-action-teal))) !important; }
   .existing-vendor-compact button:not([role]):not(:disabled):hover { filter: brightness(1.08); }
-  .existing-vendor-compact button:disabled { opacity: 0.4; box-shadow: none; }
+  .existing-vendor-compact button:disabled { background: hsl(var(--muted)) !important; color: hsl(var(--muted-foreground)) !important; opacity: .6; box-shadow: none; }
+  .existing-vendor-compact .existing-vendor-card-header {
+    background: linear-gradient(115deg, hsl(var(--existing-action-blue)), hsl(var(--existing-action-teal)));
+    color: hsl(var(--existing-action-foreground)); border-radius: 9px 9px 0 0;
+    --card-header-color: hsl(var(--existing-action-foreground));
+    --card-header-bg: linear-gradient(115deg, hsl(var(--existing-action-blue)), hsl(var(--existing-action-teal)));
+  }
+  .existing-vendor-compact .existing-vendor-card-header :is(h3,p,span.text-muted-foreground) { color: inherit !important; }
+  .existing-vendor-compact .existing-vendor-card-header input { background: hsl(var(--card)); color: hsl(var(--foreground)); }
+  .existing-vendor-compact table thead { --table-header-bg: transparent; background: linear-gradient(110deg, hsl(var(--existing-action-blue) / .10), hsl(var(--existing-action-teal) / .10)); }
+  .existing-vendor-compact table th { color: hsl(var(--foreground)); background: transparent; }
+  .existing-vendor-compact table tbody tr:not(.existing-vendor-acknowledged-row):not(.bg-destructive\/5) { background: hsl(var(--card)); }
   .existing-vendor-compact table tbody tr.existing-vendor-acknowledged-row { background: hsl(var(--existing-acknowledged)); }
   .existing-vendor-compact table tbody tr.existing-vendor-acknowledged-row:hover { background: hsl(var(--existing-acknowledged-hover)); }
   .existing-vendor-icon { width: 32px; height: 32px; flex-shrink: 0; }
