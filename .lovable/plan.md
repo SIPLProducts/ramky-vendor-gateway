@@ -10,6 +10,7 @@ You asked whether the submitted value and the KYC value are the same. For refere
 | Trade Name | SRI KRISHNA HARSHA HYDRAULICS | SRI KRISHNA HARSHA HYDRAULICS (GST) | Yes |
 | GSTIN | 37BOWPK7801Q1ZW | 37BOWPK7801Q1ZW (GST) | Yes |
 | PAN | BOWPK7801Q | BOWPK7801Q (PAN) | Yes |
+| PAN Holder Name | KOTA SRINIVAS | KOTA SRINIVAS (PAN) | Yes |
 | MSME Number | not filled | not filled | Both empty |
 | Account Number / IFSC | filled | same value (Bank) | Yes |
 
@@ -32,7 +33,13 @@ Each field now takes its KYC value from the verification that actually covers it
 | MSME Number | MSME / Udyam |
 | Account Number, IFSC Code | Bank |
 
-The PAN holder's personal name is no longer used for Legal Name. It stays available as a small note on the PAN row so it is still visible in the right place.
+The PAN holder's personal name is no longer used for Legal Name. Show a separate **PAN Holder Name** display row, not a note under PAN Number:
+
+| Field | Current SAP | Vendor Submitted Details | KYC Returned |
+| --- | --- | --- | --- |
+| PAN Holder Name | — (not present in the saved SAP snapshot) | KOTA SRINIVAS | KOTA SRINIVAS · PAN |
+
+Read submitted PAN Holder Name from the saved registration and returned PAN Holder Name from the PAN response. Show the same-value result between those two names without claiming a SAP match. Do not substitute SAP Legal Name when the SAP holder name is absent. This extra display row does not add a twentieth required acknowledgement or invalidate saved nineteen-field reviews.
 
 ### 2. Show the KYC value in the table, remove the popup
 
@@ -70,13 +77,14 @@ The "Saved KYC Evidence" popup is removed.
 
 ## Technical details
 
-- `src/lib/existingVendorReconciliation.ts` — `kycValue` gains a per-field source map (GST for Legal Name, Trade Name and GSTIN; PAN for PAN; MSME for MSME Number; Bank for account fields) and returns the source label alongside the value. A small helper exposes the PAN holder name for the PAN row note.
+- `src/lib/existingVendorReconciliation.ts` — `kycValue` gains a per-field source map (GST for Legal Name, Trade Name and GSTIN; PAN for PAN; MSME for MSME Number; Bank for account fields) and returns the source label alongside the value. A separate display helper exposes submitted and returned PAN Holder Name without extending the nineteen-field acknowledgement set.
 - `src/pages/ExistingVendorReconciliation.tsx` — the KYC cell renders value, source tag and badge; the evidence dialog and its trigger are removed.
 - No database migration, no edge function change, no permission or storage change. Saved data is untouched; only which saved value is displayed changes.
 
 ## Checks
 
 - Unit tests assert Legal Name reads the GST business name rather than the PAN holder name, Trade Name reads the GST trade name, and PAN / GSTIN / MSME / bank fields still read their own sources.
+- Check the separate PAN Holder Name row shows submitted and PAN-returned names independently, handles absent SAP holder names honestly, and leaves acknowledgement requirements unchanged.
 - Existing review-rule tests still pass: nineteen-field gate, remark requirement, clarification lock, DMS gating.
 - Browser check on the comparison screen: KYC column shows value plus source tag for every row, no popup trigger remains, acknowledged rows still turn light green, and the Acknowledge button behaves the same.
 - Final build check.
