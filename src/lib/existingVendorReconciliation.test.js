@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'bun:test';
-import { FIELDS, REVIEW_FIELDS, normalize, displayValue, compareField, reconciliationReadiness, sourceValue, kycValue, valueComparison, fieldEvidence, reviewComparison, acknowledgedFieldCount, allFieldsAcknowledged, dataVerificationStatus, overallReviewStatus, eligibleDocumentIds, retainEligibleSelections, verificationStatus, documentSyncStatus } from './existingVendorReconciliation.ts';
+import { FIELDS, REVIEW_FIELDS, normalize, displayValue, compareField, reconciliationReadiness, sourceValue, kycValue, valueComparison, fieldEvidence, reviewComparison, acknowledgedFieldCount, allFieldsAcknowledged, dataVerificationStatus, overallReviewStatus, eligibleDocumentIds, retainEligibleSelections, verificationStatus, documentSyncStatus, reviewLoadAction } from './existingVendorReconciliation.ts';
 const base = () => ({ id: 'one', status: 'under_review', sap_master_snapshot: {}, current_sap_snapshot: {}, vendor_submitted_data: {}, kyc_api_results: {}, reconciliation_decisions: {} });
 describe('Existing Vendor Comparison', () => {
+  test('read-only previews load saved details instead of refreshing SAP comparison', () => {
+    expect(reviewLoadAction(true)).toBe('detail');
+  });
+  test('editable queue comparisons retain the live SAP action', () => {
+    expect(reviewLoadAction(false)).toBe('compare');
+  });
   test('display separates equal SAP values from KYC and preserves review eligibility', () => {
     const r = base(); r.current_sap_snapshot.pan = r.vendor_submitted_data.pan = 'ABC';
     expect(fieldEvidence(r, 'pan').comparison).toBe('Matched');

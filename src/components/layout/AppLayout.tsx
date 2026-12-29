@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Outlet, useNavigate } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { MobileBottomNav } from './MobileBottomNav';
 import { useAuth } from '@/hooks/useAuth';
@@ -17,6 +17,8 @@ const SIDEBAR_COLLAPSED_KEY = 'sidebar-collapsed';
 export function AppLayout() {
   const { user, userRole, hasCustomRole, isVendor } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const compactExistingVendor = ['/sap/existing-vendor-reconciliation', '/existing-vendors'].includes(pathname) || pathname.startsWith('/existing-vendor/reconciliation/');
   const isMobile = useIsMobile();
   
   // Persist sidebar state in localStorage
@@ -96,6 +98,7 @@ export function AppLayout() {
       {/* Main Content */}
       <div className={cn(
         "flex-1 flex flex-col overflow-hidden transition-all duration-300",
+        compactExistingVendor && "min-w-0",
         showDesktopSidebar && "h-screen",
       )}>
         {/* Desktop tenant switcher header for portal users */}
@@ -107,6 +110,7 @@ export function AppLayout() {
           showMobileLayout && "pt-14 pb-20",
           // Desktop with sidebar — token-driven screen padding/margin
           showDesktopSidebar && "app-screen",
+          compactExistingVendor && "existing-vendor-screen",
           // Vendor on any device (true vendor only — not custom-role users)
           isVendor && "p-4 md:p-8",
           // Mobile without sidebar (true vendor only)

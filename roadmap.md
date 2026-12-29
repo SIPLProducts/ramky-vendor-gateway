@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Add All Existing Vendor saved read-only review preview, remove Compare, fix icon hover/focus tooltips, green acknowledged rows without repeat buttons, narrower scoped sidebar and blue-to-green buttons. Passed 34 focused tests and controlled Chromium saved-only request, reviewer/remark, evidence/document preview, completion, error/retry, pagination/filter return, desktop/mobile and sidebar isolation checks; build OK. Real account cannot access All Existing Vendor, so populated checks used fictional responses and simulated screen permissions without live data changes.
+- [ ] Roll out saved review preview and visual refinements to Quality/Production and verify real authorized records; awaits self-hosted access. DMS sending remains blocked on the API contract.
+
 - [x] Refine Existing Vendor single-line names/full-value tooltips, eight-column queue, smaller typography and short desktop/mobile navigation label. Controlled browser checks passed for four sizes, hover/focus tooltips, search, pagination and actions; 19 review-rule tests passed. All Existing Vendor checks used simulated access, with real permissions unchanged.
 
 - [x] Compact Existing Vendor queue, comparison and All Existing Vendor layouts with readable smaller text, tight search/filter toolbars and named action icons. Passed 19 review-rule tests and controlled browser checks for four viewport sizes, search, refresh, pagination, dialogs, evidence and disabled DMS. Real account cannot access All Existing Vendor; its layout was checked with simulated permissions and vendor responses.

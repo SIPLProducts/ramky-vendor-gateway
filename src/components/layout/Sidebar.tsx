@@ -134,7 +134,7 @@ export function Sidebar({ userRole, userName, onSignOut, collapsed = false, onTo
     <aside
       className={cn(
         "bg-sidebar border-r border-sidebar-border flex flex-col h-screen sticky top-0 transition-all duration-300 ease-in-out",
-        collapsed ? "w-[68px]" : "w-64"
+        collapsed ? "w-[68px]" : (['/sap/existing-vendor-reconciliation', '/existing-vendors'].includes(location.pathname) || location.pathname.startsWith('/existing-vendor/reconciliation/')) ? "w-52 shrink-0" : "w-64"
       )}
     >
 

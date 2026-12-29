@@ -171,3 +171,8 @@ export function documentSyncStatus(doc: { id: string; file_path: string; uploade
       !!doc.uploaded_at && Date.parse(event.created_at) >= Date.parse(doc.uploaded_at)));
   return confirmed ? 'Synced' : 'Pending';
 }
+
+/** Saved previews must never trigger the live SAP comparison action. */
+export function reviewLoadAction(readOnly: boolean): 'detail' | 'compare' {
+  return readOnly ? 'detail' : 'compare';
+}

@@ -908,6 +908,11 @@ textarea::placeholder {
 /* Compact density is deliberately isolated from the rest of the portal. */
 @layer components {
   .existing-vendor-compact {
+    --existing-action-blue: 213 76% 38%;
+    --existing-action-green: 166 76% 27%;
+    --existing-action-foreground: 0 0% 100%;
+    --existing-acknowledged: 145 52% 94%;
+    --existing-acknowledged-hover: 145 48% 90%;
     --card-header-size: 14px;
     --card-body-size: 12px;
     --card-header-pad-t: 12px;
@@ -939,13 +944,36 @@ textarea::placeholder {
   .existing-vendor-search input { padding-left: 32px; }
   .existing-vendor-compact input:not([type=checkbox]), .existing-vendor-compact [role=combobox] { height: 34px; font-size: 12px; }
   .existing-vendor-compact button { font-size: 12px; }
+  .existing-vendor-screen { --screen-pad-t: 12px; --screen-pad-r: 12px; --screen-pad-b: 12px; --screen-pad-l: 12px; }
+  .existing-vendor-compact button:not([role]):not(.bg-destructive):not([data-destructive]) {
+    background: linear-gradient(110deg, hsl(var(--existing-action-blue)), hsl(var(--existing-action-green))) !important;
+    color: hsl(var(--existing-action-foreground)) !important;
+    border-color: hsl(var(--existing-action-blue) / 0.3);
+    box-shadow: 0 2px 5px hsl(var(--existing-action-blue) / 0.12);
+    transition: filter 150ms ease, box-shadow 150ms ease;
+  }
+  .existing-vendor-compact button:not([role]):not(:disabled):hover { filter: brightness(1.08); }
+  .existing-vendor-compact button:disabled { opacity: 0.4; box-shadow: none; }
+  .existing-vendor-compact table tbody tr.existing-vendor-acknowledged-row { background: hsl(var(--existing-acknowledged)); }
+  .existing-vendor-compact table tbody tr.existing-vendor-acknowledged-row:hover { background: hsl(var(--existing-acknowledged-hover)); }
   .existing-vendor-icon { width: 32px; height: 32px; flex-shrink: 0; }
+  .existing-vendor-action-tooltip {
+    --existing-tooltip-background: 213 60% 22%;
+    --existing-tooltip-foreground: 0 0% 100%;
+    background: hsl(var(--existing-tooltip-background)) !important;
+    color: hsl(var(--existing-tooltip-foreground)) !important;
+    border-color: hsl(var(--existing-tooltip-background)) !important;
+  }
   .existing-vendor-compact table th { height: 30px; padding: 5px 8px; font-size: 12px; white-space: nowrap; letter-spacing: normal; }
   .existing-vendor-compact table td { padding: 6px 8px; font-size: 12px; line-height: 1.4; }
   .existing-vendor-name { min-width: 110px; max-width: 165px; }
   .existing-vendor-buyer { min-width: 110px; max-width: 165px; }
   .existing-vendor-queue-table { min-width: 760px; }
   .existing-vendor-single-line { display: block; max-width: 165px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  @media (max-width: 1279px) {
+    .existing-vendor-queue-table .existing-vendor-single-line { max-width: 125px; }
+    .existing-vendor-queue-table .existing-vendor-name, .existing-vendor-queue-table .existing-vendor-buyer { min-width: 95px; }
+  }
   .existing-vendor-single-line:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; border-radius: 2px; }
   .existing-vendor-queue-table td, .existing-vendor-list-table td { white-space: nowrap; }
   .existing-vendor-list-table { min-width: 800px; }

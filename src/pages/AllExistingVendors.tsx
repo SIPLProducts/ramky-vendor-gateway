@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useScreenPermissions } from '@/hooks/useScreenPermissions';
 import { RemotePaginatedRecords } from '@/components/ui/paginated-records';
@@ -11,17 +11,16 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ApiLoader } from '@/components/common/ApiLoader';
-import { VendorReviewDialog } from '@/components/vendor/VendorReviewDialog';
+import { ExistingVendorReviewWorkbench } from './ExistingVendorReconciliation';
 import { formatDateTime } from '@/lib/dateFormat';
-import { Eye, GitCompareArrows, RefreshCw, Search } from 'lucide-react';
+import { ArrowLeft, Eye, RefreshCw, Search } from 'lucide-react';
 import { CompactActionButton, CompactName } from '@/components/existing-vendor/CompactActionButton';
-import type { Revalidation } from '@/lib/existingVendorReconciliation';
 
 export default function AllExistingVendors() {
   const permissions = useScreenPermissions();
   const [params, setParams] = useSearchParams();
-  const navigate = useNavigate();
-  const [viewRecord, setViewRecord] = useState<Revalidation | null>(null);
+  const previewId = params.get('view');
+  const closePreview = () => setParams(previous => { const next = new URLSearchParams(previous); next.delete('view'); next.delete('tab'); return next; });
   const search = params.get('search') || '';
   const verification = ['Verified', 'Pending'].includes(params.get('verification') || '') ? params.get('verification')! : '';
   const overall = ['Pending Review', 'Pending DMS', 'Completed'].includes(params.get('overall') || '') ? params.get('overall')! : '';
@@ -33,7 +32,7 @@ export default function AllExistingVendors() {
     const next = new URLSearchParams(previous); value ? next.set(key, value) : next.delete(key);
     if (key !== 'page') next.delete('page'); return next;
   });
-  const query = useQuery({ queryKey: ['all-existing-vendors', search, verification, overall, dms, page, pageSize], enabled: !permissions.loading && permissions.can('existing_vendors'), queryFn: async () => {
+  const query = useQuery({ queryKey: ['all-existing-vendors', search, verification, overall, dms, page, pageSize], enabled: !previewId && !permissions.loading && permissions.can('existing_vendors'), queryFn: async () => {
     const start = (page - 1) * pageSize;
     let rows: any[] = []; let total = 0;
     // Advance by returned rows, not requested size: a lower Data API cap must not hide records.
@@ -58,6 +57,7 @@ export default function AllExistingVendors() {
   }, [query.data?.total, page, pageSize]);
   if (permissions.loading) return <ApiLoader label="Loading screen access…" />;
   if (!permissions.can('existing_vendors')) return <main className="p-6"><p role="alert">You do not have access to All Existing Vendor.</p></main>;
+  if (previewId) return <main className="existing-vendor-compact space-y-3"><Button variant="outline" onClick={closePreview}><ArrowLeft className="h-4 w-4" />Back to All Existing Vendor</Button>{/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(previewId) ? <ExistingVendorReviewWorkbench key={previewId} id={previewId} readOnly /> : <p role="alert">Invalid Vendor Preview Link.</p>}</main>;
   return <main className="existing-vendor-compact space-y-3">
     <header><h1 className="text-2xl font-semibold">All Existing Vendor</h1><p className="text-muted-foreground">Vendor Data, DMS and overall completion statuses for Existing Vendor records you can access.</p></header>
     <Card><CardHeader><div className="existing-vendor-toolbar"><CardTitle>Existing Vendors</CardTitle><CompactActionButton label="Refresh Existing Vendors" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw className={`h-4 w-4 ${query.isFetching ? 'animate-spin' : ''}`} /></CompactActionButton></div></CardHeader><CardContent className="space-y-3">
@@ -71,11 +71,10 @@ export default function AllExistingVendors() {
         <RemotePaginatedRecords items={query.data.rows} totalItems={query.data.total} page={page} pageSize={pageSize} onPageChange={n => change('page', String(n))} onPageSizeChange={n => change('size', String(n))}>{rows => <div className="overflow-x-auto rounded-md border"><Table className="existing-vendor-list-table"><TableHeader><TableRow>{['Reference', 'SAP Vendor Code', 'Vendor Name', 'Company', 'Submitted Date', 'Vendor Data', 'DMS', 'Overall Status', 'Actions'].map(label => <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader><TableBody>{!rows.length ? <TableRow><TableCell colSpan={9}>No Existing Vendors match these filters.</TableCell></TableRow> : rows.map(r => <TableRow key={r.id}>
           <TableCell className="font-mono">{r.reference_number || 'Not submitted'}</TableCell><TableCell>{r.sap_vendor_code}</TableCell><TableCell className="existing-vendor-name font-medium"><CompactName value={r.vendor_name || 'Unnamed Vendor'} /></TableCell><TableCell><CompactName value={r.buyer_company || '—'} /></TableCell><TableCell>{r.submitted_at ? formatDateTime(r.submitted_at) : '—'}</TableCell>
           <TableCell><Badge variant={r.verification_status === 'Verified' ? 'default' : 'secondary'}>{r.verification_status}</Badge></TableCell><TableCell><Badge variant="outline">{r.dms_status}</Badge></TableCell><TableCell><Badge variant={r.overall_status === 'Completed' ? 'default' : r.overall_status === 'Pending DMS' ? 'secondary' : 'outline'}>{r.overall_status}</Badge></TableCell>
-          <TableCell><div className="flex gap-2"><CompactActionButton label="View Details" aria-label={`View Details ${r.vendor_name}`} onClick={() => setViewRecord(r as Revalidation)}><Eye className="h-4 w-4" /></CompactActionButton>{permissions.can('existing_vendor_reconciliation') && <CompactActionButton label="Compare" aria-label={`Compare ${r.vendor_name}`} onClick={() => navigate(`/existing-vendor/reconciliation/${r.id}?from=all`)}><GitCompareArrows className="h-4 w-4" /></CompactActionButton>}</div></TableCell>
+          <TableCell><div className="flex gap-2"><CompactActionButton label="View Details" aria-label={`View Details ${r.vendor_name}`} onClick={() => setParams(previous => { const next = new URLSearchParams(previous); next.set('view', r.id); next.delete('tab'); return next; })}><Eye className="h-4 w-4" /></CompactActionButton></div></TableCell>
         </TableRow>)}</TableBody></Table></div>}</RemotePaginatedRecords>
       </>}
     </CardContent></Card>
-    <VendorReviewDialog existingVendor={viewRecord} open={!!viewRecord} onOpenChange={open => { if (!open) setViewRecord(null); }} description="Review Existing Vendor details" allowDocumentDownload readOnly />
   </main>;
 }
 
