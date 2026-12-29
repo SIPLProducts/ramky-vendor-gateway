@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Compact Existing Vendor queue, comparison and All Existing Vendor layouts with readable smaller text, tight search/filter toolbars and named action icons. Passed 19 review-rule tests and controlled browser checks for four viewport sizes, search, refresh, pagination, dialogs, evidence and disabled DMS. Real account cannot access All Existing Vendor; its layout was checked with simulated permissions and vendor responses.
+
 - [x] Add nineteen-field Existing Vendor acknowledgement, required discrepancy remarks, Contact/Address/Classification review, and completion only after Vendor Data Verified plus confirmed DMS. Applied migrations 0017/0018; 19 frontend, 12 reconciliation, 4 DMS and isolated PostgreSQL tests passed.
 - [ ] Roll out field acknowledgement and completion gating to Quality/Production and verify real authorized records; awaits self-hosted deployment/access. DMS sending still awaits the API contract.
 

@@ -904,3 +904,58 @@ textarea::placeholder {
     font-size: 1.75rem;
   }
 }
+
+/* Compact density is deliberately isolated from the rest of the portal. */
+@layer components {
+  .existing-vendor-compact {
+    --card-header-size: 16px;
+    --card-body-size: 13px;
+    --card-header-pad-t: 12px;
+    --card-header-pad-r: 14px;
+    --card-header-pad-b: 10px;
+    --card-header-pad-l: 14px;
+    --card-pad-t: 14px;
+    --card-pad-r: 14px;
+    --card-pad-b: 14px;
+    --card-pad-l: 14px;
+    --card-mar-b: 0px;
+    --table-header-size: 12px;
+    --table-body-size: 13px;
+    --input-font-size: 13px;
+    --label-font-size: 12px;
+    --btn-font-size: 13px;
+    font-size: 13px;
+    line-height: 1.45;
+    letter-spacing: normal;
+    min-width: 0;
+  }
+  .existing-vendor-compact h1 { font-size: 20px; line-height: 1.3; margin-top: 0; }
+  .existing-vendor-compact > header p { font-size: 13px; margin-top: 3px; }
+  .existing-vendor-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .existing-vendor-toolbar h3 { margin-right: auto; white-space: nowrap; }
+  .existing-vendor-search { position: relative; display: block; min-width: 0; }
+  .existing-vendor-toolbar .existing-vendor-search { flex: 1 1 200px; max-width: 380px; }
+  .existing-vendor-search > svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+  .existing-vendor-search input { padding-left: 32px; }
+  .existing-vendor-compact input:not([type=checkbox]), .existing-vendor-compact [role=combobox] { height: 34px; font-size: 13px; }
+  .existing-vendor-compact button { font-size: 13px; }
+  .existing-vendor-icon { width: 32px; height: 32px; flex-shrink: 0; }
+  .existing-vendor-compact table th { height: 34px; padding: 6px 8px; font-size: 12px; white-space: normal; letter-spacing: normal; }
+  .existing-vendor-compact table td { padding: 7px 8px; font-size: 13px; line-height: 1.4; }
+  .existing-vendor-name { min-width: 120px; max-width: 180px; overflow-wrap: anywhere; }
+  .existing-vendor-buyer { min-width: 110px; max-width: 165px; }
+  .existing-vendor-queue-table { min-width: 950px; }
+  .existing-vendor-list-table { min-width: 800px; }
+  .existing-vendor-filters { display: grid; grid-template-columns: minmax(180px, 1.5fr) repeat(3, minmax(130px, 1fr)); gap: 10px; align-items: end; }
+  .existing-vendor-compact textarea { min-height: 70px; font-size: 13px; }
+  @media (max-width: 1100px) {
+    .existing-vendor-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 767px) {
+    .existing-vendor-compact { padding: 12px; }
+    .existing-vendor-toolbar .existing-vendor-search { flex: 1 1 100%; max-width: none; order: 3; }
+    .existing-vendor-filters { grid-template-columns: minmax(0, 1fr); }
+    .existing-vendor-compact input:not([type=checkbox]) { font-size: 16px; }
+    .existing-vendor-icon { width: 36px; height: 36px; }
+  }
+}
