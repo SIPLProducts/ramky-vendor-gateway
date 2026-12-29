@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useScreenPermissions } from '@/hooks/useScreenPermissions';
 import { RemotePaginatedRecords } from '@/components/ui/paginated-records';
@@ -13,11 +13,16 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ApiLoader } from '@/components/common/ApiLoader';
 import { ExistingVendorReviewWorkbench } from './ExistingVendorReconciliation';
 import { formatDateTime } from '@/lib/dateFormat';
-import { ArrowLeft, Eye, RefreshCw, Search } from 'lucide-react';
+import { ArrowLeft, Eye, FileSpreadsheet, RefreshCw, Search } from 'lucide-react';
 import { CompactActionButton, CompactName } from '@/components/existing-vendor/CompactActionButton';
+import { SUMMARY_COLUMNS, applyExistingVendorFilters, loadExportSummaries, loadExportDetails } from '@/lib/existingVendorExport';
 
 export default function AllExistingVendors() {
   const permissions = useScreenPermissions();
+  const exportingRef = useRef(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportMessage, setExportMessage] = useState('');
+  const [exportFailed, setExportFailed] = useState(false);
   const [params, setParams] = useSearchParams();
   const previewId = params.get('view');
   const closePreview = () => setParams(previous => { const next = new URLSearchParams(previous); next.delete('view'); next.delete('tab'); return next; });
@@ -25,6 +30,29 @@ export default function AllExistingVendors() {
   const verification = ['Verified', 'Pending'].includes(params.get('verification') || '') ? params.get('verification')! : '';
   const overall = ['Pending Review', 'Pending DMS', 'Completed'].includes(params.get('overall') || '') ? params.get('overall')! : '';
   const dms = ['Synced', 'Pending'].includes(params.get('dms') || '') ? params.get('dms')! : '';
+  const filters = { search, verification, overall, dms };
+  const exportExcel = async () => {
+    if (exportingRef.current || !permissions.can('existing_vendors')) return;
+    exportingRef.current = true; setExporting(true); setExportFailed(false); setExportMessage('Preparing all matching vendors…');
+    try {
+      const summaries = await loadExportSummaries(async (from, to) => {
+        const request = supabase.from('existing_vendor_review_summary').select(SUMMARY_COLUMNS, { count: 'exact' }).order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, to);
+        return await applyExistingVendorFilters(request, filters);
+      });
+      if (!summaries.length) { setExportMessage('No Existing Vendors match these filters. No file was downloaded.'); return; }
+      const details = await loadExportDetails(summaries, async id => {
+        const { data, error } = await supabase.functions.invoke('manage-existing-vendor-reconciliation', { body: { action: 'detail', id } });
+        if (error || data?.error || data?.success === false) throw new Error('Unable to load saved details.');
+        return data?.revalidation;
+      }, (done, total) => setExportMessage(`Loading saved vendor data: ${done} of ${total}…`));
+      setExportMessage('Creating Excel with the Ramky logo…');
+      const { downloadExistingVendorExcel } = await import('@/lib/existingVendorExcel');
+      await downloadExistingVendorExcel(summaries, details);
+      setExportMessage(`Excel downloaded with ${summaries.length} vendors.`);
+    } catch (error) {
+      setExportFailed(true); setExportMessage(error instanceof Error ? error.message : 'Unable to export Excel. No file was downloaded. Please try again.');
+    } finally { exportingRef.current = false; setExporting(false); }
+  };
   const pageSize = [10, 20, 30, 50].includes(Number(params.get('size'))) ? Number(params.get('size')) : 10;
   const requestedPage = Number(params.get('page'));
   const page = Number.isFinite(requestedPage) ? Math.max(1, Math.floor(requestedPage || 1)) : 1;
@@ -37,13 +65,9 @@ export default function AllExistingVendors() {
     let rows: any[] = []; let total = 0;
     // Advance by returned rows, not requested size: a lower Data API cap must not hide records.
     do {
-      let request = supabase.from('existing_vendor_review_summary').select('id,tenant_id,sap_vendor_code,bp_number,vendor_name,existing_vendor_code,existing_vendor_name,reference_number,status,created_at,updated_at,submitted_at,verification_status,acknowledged_at,acknowledged_by,acknowledgement_remark,dms_status,overall_status,buyer_company', { count: 'exact' })
+      let request = supabase.from('existing_vendor_review_summary').select(SUMMARY_COLUMNS, { count: 'exact' })
         .order('created_at', { ascending: false }).order('id', { ascending: false }).range(start + rows.length, start + pageSize - 1);
-      const safe = search.trim().replace(/[^\p{L}\p{N}\s_-]/gu, '').slice(0, 100).replace(/[_%]/g, '');
-      if (safe) request = request.or(`reference_number.ilike.%${safe}%,vendor_name.ilike.%${safe}%,sap_vendor_code.ilike.%${safe}%`);
-      if (verification) request = request.eq('verification_status', verification);
-      if (overall) request = request.eq('overall_status', overall);
-      if (dms) request = request.eq('dms_status', dms);
+      request = applyExistingVendorFilters(request, filters);
       const { data, error, count } = await request;
       if (error) throw error;
       total = count ?? 0;
@@ -60,7 +84,8 @@ export default function AllExistingVendors() {
   if (previewId) return <main className="existing-vendor-compact space-y-3"><Button variant="outline" onClick={closePreview}><ArrowLeft className="h-4 w-4" />Back to All Existing Vendor</Button>{/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(previewId) ? <ExistingVendorReviewWorkbench key={previewId} id={previewId} readOnly /> : <p role="alert">Invalid Vendor Preview Link.</p>}</main>;
   return <main className="existing-vendor-compact space-y-3">
     <header><h1 className="text-2xl font-semibold">All Existing Vendor</h1><p className="text-muted-foreground">Vendor Data, DMS and overall completion statuses for Existing Vendor records you can access.</p></header>
-    <Card><CardHeader className="existing-vendor-card-header"><div className="existing-vendor-toolbar"><CardTitle>Existing Vendors</CardTitle><CompactActionButton label="Refresh Existing Vendors" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw className={`h-4 w-4 ${query.isFetching ? 'animate-spin' : ''}`} /></CompactActionButton></div></CardHeader><CardContent className="space-y-3">
+    <Card><CardHeader className="existing-vendor-card-header"><div className="existing-vendor-toolbar"><CardTitle>Existing Vendors</CardTitle><div className="flex items-center gap-2"><Button variant="outline" data-existing-action="download" disabled={exporting || query.isPending || query.isError} onClick={() => void exportExcel()}><FileSpreadsheet aria-hidden="true" className="h-4 w-4" />{exporting ? 'Exporting…' : 'Export Excel'}</Button><CompactActionButton label="Refresh Existing Vendors" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw className={`h-4 w-4 ${query.isFetching ? 'animate-spin' : ''}`} /></CompactActionButton></div></div></CardHeader><CardContent className="space-y-3">
+      {exportMessage && <p role={exportFailed ? 'alert' : 'status'} className={exportFailed ? 'text-destructive' : 'text-muted-foreground'}>{exportMessage}</p>}
       <div className="existing-vendor-filters">
         <label className="space-y-1"><span className="text-xs">Search Existing Vendors</span><div className="existing-vendor-search"><Search aria-hidden="true" className="h-4 w-4 text-muted-foreground" /><Input value={search} onChange={e => change('search', e.target.value)} placeholder="Reference, vendor name or SAP code" /></div></label>
         <StatusFilter label="Vendor Data Status" value={verification} options={['Verified', 'Pending']} onChange={value => change('verification', value)} />

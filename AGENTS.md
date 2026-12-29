@@ -1,5 +1,7 @@
 # Project Architecture Rules
 
+- Lazy-load ExcelJS only for the branded Existing Vendor workbook so embedded logos and gradient fills do not change existing SheetJS exports or the initial page bundle.
+
 - Resolve non-operational custom-role Dashboard data scope through authenticated SQL helpers, extend SELECT only and enforce restrictive write guards; keep operational scopes and write-authorizing visibility helpers unchanged so read-only access never becomes approval authority.
 
 - Resolve Existing Vendor screen visibility from the saved portal configuration through shared frontend hooks/boundaries; keep it separate from server availability and authorization so hiding screens/API entries never pauses functions or changes records, permissions or New Vendor behavior.
