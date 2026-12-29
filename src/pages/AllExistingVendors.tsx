@@ -14,7 +14,7 @@ import { ApiLoader } from '@/components/common/ApiLoader';
 import { VendorReviewDialog } from '@/components/vendor/VendorReviewDialog';
 import { formatDateTime } from '@/lib/dateFormat';
 import { Eye, GitCompareArrows, RefreshCw, Search } from 'lucide-react';
-import { CompactActionButton } from '@/components/existing-vendor/CompactActionButton';
+import { CompactActionButton, CompactName } from '@/components/existing-vendor/CompactActionButton';
 import type { Revalidation } from '@/lib/existingVendorReconciliation';
 
 export default function AllExistingVendors() {
@@ -69,7 +69,7 @@ export default function AllExistingVendors() {
       </div>
       {query.isPending ? <ApiLoader label="Loading Existing Vendors…" /> : query.isError ? <div role="alert"><p>Unable to load Existing Vendors. Check your access and try again.</p><Button variant="outline" onClick={() => void query.refetch()}>Try Again</Button></div> : <>
         <RemotePaginatedRecords items={query.data.rows} totalItems={query.data.total} page={page} pageSize={pageSize} onPageChange={n => change('page', String(n))} onPageSizeChange={n => change('size', String(n))}>{rows => <div className="overflow-x-auto rounded-md border"><Table className="existing-vendor-list-table"><TableHeader><TableRow>{['Reference', 'SAP Vendor Code', 'Vendor Name', 'Company', 'Submitted Date', 'Vendor Data', 'DMS', 'Overall Status', 'Actions'].map(label => <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader><TableBody>{!rows.length ? <TableRow><TableCell colSpan={9}>No Existing Vendors match these filters.</TableCell></TableRow> : rows.map(r => <TableRow key={r.id}>
-          <TableCell className="font-mono">{r.reference_number || 'Not submitted'}</TableCell><TableCell>{r.sap_vendor_code}</TableCell><TableCell className="existing-vendor-name font-medium">{r.vendor_name || 'Unnamed Vendor'}</TableCell><TableCell>{r.buyer_company || '—'}</TableCell><TableCell>{r.submitted_at ? formatDateTime(r.submitted_at) : '—'}</TableCell>
+          <TableCell className="font-mono">{r.reference_number || 'Not submitted'}</TableCell><TableCell>{r.sap_vendor_code}</TableCell><TableCell className="existing-vendor-name font-medium"><CompactName value={r.vendor_name || 'Unnamed Vendor'} /></TableCell><TableCell><CompactName value={r.buyer_company || '—'} /></TableCell><TableCell>{r.submitted_at ? formatDateTime(r.submitted_at) : '—'}</TableCell>
           <TableCell><Badge variant={r.verification_status === 'Verified' ? 'default' : 'secondary'}>{r.verification_status}</Badge></TableCell><TableCell><Badge variant="outline">{r.dms_status}</Badge></TableCell><TableCell><Badge variant={r.overall_status === 'Completed' ? 'default' : r.overall_status === 'Pending DMS' ? 'secondary' : 'outline'}>{r.overall_status}</Badge></TableCell>
           <TableCell><div className="flex gap-2"><CompactActionButton label="View Details" aria-label={`View Details ${r.vendor_name}`} onClick={() => setViewRecord(r as Revalidation)}><Eye className="h-4 w-4" /></CompactActionButton>{permissions.can('existing_vendor_reconciliation') && <CompactActionButton label="Compare" aria-label={`Compare ${r.vendor_name}`} onClick={() => navigate(`/existing-vendor/reconciliation/${r.id}?from=all`)}><GitCompareArrows className="h-4 w-4" /></CompactActionButton>}</div></TableCell>
         </TableRow>)}</TableBody></Table></div>}</RemotePaginatedRecords>

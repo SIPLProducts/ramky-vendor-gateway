@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Refine Existing Vendor single-line names/full-value tooltips, eight-column queue, smaller typography and short desktop/mobile navigation label. Controlled browser checks passed for four sizes, hover/focus tooltips, search, pagination and actions; 19 review-rule tests passed. All Existing Vendor checks used simulated access, with real permissions unchanged.
+
 - [x] Compact Existing Vendor queue, comparison and All Existing Vendor layouts with readable smaller text, tight search/filter toolbars and named action icons. Passed 19 review-rule tests and controlled browser checks for four viewport sizes, search, refresh, pagination, dialogs, evidence and disabled DMS. Real account cannot access All Existing Vendor; its layout was checked with simulated permissions and vendor responses.
 
 - [x] Add nineteen-field Existing Vendor acknowledgement, required discrepancy remarks, Contact/Address/Classification review, and completion only after Vendor Data Verified plus confirmed DMS. Applied migrations 0017/0018; 19 frontend, 12 reconciliation, 4 DMS and isolated PostgreSQL tests passed.

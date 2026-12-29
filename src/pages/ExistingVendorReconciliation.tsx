@@ -19,7 +19,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { ImagePreview } from '@/components/vendor/ImagePreview';
 import { PdfPreview } from '@/components/vendor/PdfPreview';
-import { CompactActionButton } from '@/components/existing-vendor/CompactActionButton';
+import { CompactActionButton, CompactName } from '@/components/existing-vendor/CompactActionButton';
 
 type Document = { id: string; document_type: string; file_path: string; file_name?: string; mime_type?: string; uploaded_at?: string; is_current?: boolean };
 type Event = { id: string; action: string; created_at: string; from_status?: string; to_status?: string; details?: any };
@@ -62,15 +62,13 @@ export default function ExistingVendorReconciliation() {
     <header><h1 className="text-2xl font-semibold">Existing Vendor Reconciliation</h1><p className="text-muted-foreground">Compare submitted data with SAP and acknowledge your review.</p></header>
     <Card><CardHeader><div className="existing-vendor-toolbar"><CardTitle>Reconciliation Queue</CardTitle>{queue.data && <span className="text-xs text-muted-foreground">{filtered.length} Records</span>}<label className="existing-vendor-search"><span className="sr-only">Search Vendors</span><Search aria-hidden="true" className="h-4 w-4 text-muted-foreground" /><Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Vendor, Reference, Buyer, SAP Code, GSTIN Or Status" /></label><CompactActionButton label="Refresh Queue" disabled={queue.isFetching} onClick={() => void queue.refetch()}><RefreshCw className={`h-4 w-4 ${queue.isFetching ? 'animate-spin' : ''}`} /></CompactActionButton></div></CardHeader><CardContent className="space-y-3">
       {queue.isPending ? <ApiLoader label="Loading Reconciliation Queue…" /> : queue.isError ? <Failure retry={() => void queue.refetch()} /> : !filtered.length ? <p role="status">{search ? 'No Vendors Match Your Search.' : 'No Vendors Awaiting Reconciliation.'}</p> : <>
-        <PaginatedRecords items={filtered} resetKey={search}>{items => <div className="overflow-x-auto rounded-md border"><Table className="existing-vendor-queue-table"><TableHeader><TableRow>{['Buyer Company', 'Invited By', 'Vendor', 'Reference Number', 'GSTIN', 'Location', 'SAP Vendor Code', 'BP Number', 'Status', 'Actions'].map(h => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader><TableBody>{items.map(r => <TableRow key={r.id}>
-          <TableCell>{r.buyer_company || '—'}</TableCell>
-          <TableCell className="existing-vendor-buyer"><div>{r.invited_by_name || '—'}</div>{r.invited_by_email && r.invited_by_email !== r.invited_by_name && <div className="text-xs text-muted-foreground break-all" title={r.invited_by_email}>{r.invited_by_email}</div>}</TableCell>
-          <TableCell className="existing-vendor-name font-medium">{r.vendor_name || 'Unnamed Vendor'}</TableCell>
+        <PaginatedRecords items={filtered} resetKey={search}>{items => <div className="overflow-x-auto rounded-md border"><Table className="existing-vendor-queue-table"><TableHeader><TableRow>{['Buyer Company', 'Invited By', 'Vendor', 'Reference Number', 'GSTIN', 'SAP Vendor Code', 'Status', 'Actions'].map(h => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader><TableBody>{items.map(r => <TableRow key={r.id}>
+          <TableCell><CompactName value={r.buyer_company || '—'} /></TableCell>
+          <TableCell className="existing-vendor-buyer"><CompactName value={r.invited_by_name || '—'} />{r.invited_by_email && r.invited_by_email !== r.invited_by_name && <CompactName value={r.invited_by_email} className="text-xs text-muted-foreground" />}</TableCell>
+          <TableCell className="existing-vendor-name font-medium"><CompactName value={r.vendor_name || 'Unnamed Vendor'} /></TableCell>
           <TableCell className="font-mono text-sm">{r.reference_number || '—'}</TableCell>
           <TableCell className="font-mono text-sm">{r.gstin || '—'}</TableCell>
-          <TableCell>{r.location || '—'}</TableCell>
           <TableCell>{r.sap_vendor_code || '—'}</TableCell>
-          <TableCell>{r.bp_number || '—'}</TableCell>
           <TableCell>{statusLabel(r.status)}</TableCell>
           <TableCell><div className="flex items-center justify-end gap-1"><CompactActionButton label="View Details" aria-label={`View Details ${r.vendor_name || r.sap_vendor_code}`} onClick={() => setViewFor(r.id)}><Eye className="h-4 w-4" /></CompactActionButton><CompactActionButton label="Compare" aria-label={`Compare ${r.vendor_name || r.sap_vendor_code}`} onClick={() => navigate(`/existing-vendor/reconciliation/${encodeURIComponent(r.id)}`)}><GitCompareArrows className="h-4 w-4" /></CompactActionButton><CompactActionButton label="Comments" aria-label={`Comments ${r.vendor_name || r.sap_vendor_code}`} onClick={() => setCommentsFor(r.id)}><MessageSquare className="h-4 w-4" /></CompactActionButton></div></TableCell>
         </TableRow>)}</TableBody></Table></div>}</PaginatedRecords>

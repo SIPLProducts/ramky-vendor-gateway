@@ -63,7 +63,7 @@ const drawerNavItems = [
   { label: 'Finance 2 Approval', href: '/approvals/finance-2', icon: IndianRupee, screenKey: 'finance2_approval' },
   { label: 'CEO Office Approval', href: '/approvals/ceo', icon: Crown, screenKey: 'ceo_approval' },
   { label: 'SAP Sync', href: '/sap/sync', icon: RefreshCw, screenKey: 'sap_sync' },
-  { label: 'Existing Vendor Reconciliation', href: '/sap/existing-vendor-reconciliation', icon: ClipboardCheck, screenKey: 'existing_vendor_reconciliation' },
+  { label: 'Existing Vendor', href: '/sap/existing-vendor-reconciliation', icon: ClipboardCheck, screenKey: 'existing_vendor_reconciliation' },
   { label: 'All Existing Vendor', href: '/existing-vendors', icon: Users, screenKey: 'existing_vendors' },
   { label: 'SAP API Settings', href: '/sap/api-settings', icon: Settings, screenKey: 'sap_api_settings' },
   { label: 'KYC API Settings', href: '/admin/kyc-api-settings', icon: ShieldCheck, screenKey: 'kyc_api_settings' },
