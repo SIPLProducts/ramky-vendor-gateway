@@ -1,6 +1,6 @@
 import { existingVendorPauseResponse } from "../_shared/existing-vendor-availability.ts";
 import { requireAuthenticatedUser, authErrorResponse } from "../_shared/auth.ts";
-import { corsHeaders, json, adminClient, requireScreen, hasScreen, lookupSapVendorMaster, addExistingVendorEvent } from "../_shared/existing-vendor.ts";
+import { corsHeaders, json, adminClient, requireScreen, hasScreen, lookupSapVendorMaster, addExistingVendorEvent, existingCallerClient } from "../_shared/existing-vendor.ts";
 import { RECONCILIATION_FIELDS, unresolvedReconciliationFields, sapComparisonChanged } from "../_shared/existing-vendor-reconciliation.ts";
 import { readInBatches } from "../_shared/batched-query.ts";
 import { existingQueueDisplay, mergeExistingComments } from "../_shared/existing-vendor-queue.ts";
@@ -18,6 +18,15 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const action = String(body.action || "list");
     const admin = adminClient();
+    if (action === "acknowledge") {
+      const id = String(body.id || ""); const remark = String(body.remark || "").trim();
+      const expected = String(body.expectedUpdatedAt || "");
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) || !remark || remark.length > 4000 || !expected || Number.isNaN(Date.parse(expected))) return json({ error: "A valid vendor, remark and comparison version are required." }, 400);
+      const caller = existingCallerClient(req);
+      const { data, error } = await caller.rpc("acknowledge_existing_vendor", { _id: id, _remark: remark, _expected_updated_at: expected });
+      if (error) throw new Error(error.message);
+      return json(data);
+    }
 
     if (action === "list") {
       const { data: items, error } = await admin.from("existing_vendor_revalidations")
@@ -71,7 +80,14 @@ Deno.serve(async (req) => {
     const { data: revalidation, error } = await admin.from("existing_vendor_revalidations").select("*").eq("id", id).maybeSingle();
     if (error) throw new Error(error.message);
     if (!revalidation) return json({ error: "Revalidation not found." }, 404);
-    await requireScreen(admin, auth.userId, "existing_vendor_reconciliation", revalidation.tenant_id);
+    const caller = existingCallerClient(req);
+    const visible = await caller.rpc("can_view_existing_vendor_revalidation", { _user_id: auth.userId, _revalidation_id: id });
+    if (visible.error || visible.data !== true) throw new Error("You do not have access to this vendor.");
+    if (action === "detail" && await hasScreen(caller, auth.userId, "existing_vendors", revalidation.tenant_id)) {
+      // Read-only list access does not authorize comparison refresh or decisions.
+    } else {
+      await requireScreen(caller, auth.userId, "existing_vendor_reconciliation", revalidation.tenant_id);
+    }
 
     if (action === "comments") {
       const [{ data: approvals, error: approvalsError }, { data: events, error: eventsError }] = await Promise.all([
@@ -105,7 +121,7 @@ Deno.serve(async (req) => {
           await addExistingVendorEvent(admin, id, "sap_snapshot_refreshed", auth.userId, { details: { source: "compare", decisions_reset: decisionsReset } });
         } else {
           // Closed/clarification records can be compared without changing historical decisions.
-          comparisonRecord = { ...revalidation, current_sap_snapshot: result.record };
+          comparisonRecord = { ...revalidation, current_sap_snapshot: result.record, ...(sapComparisonChanged(revalidation.current_sap_snapshot, result.record) ? { acknowledged_at: null, acknowledged_by: null, acknowledgement_remark: null, acknowledged_snapshot: null } : {}) };
         }
         sapWarning = decisionsReset ? "SAP comparison values changed. Previous decisions were cleared and must be reviewed again." : undefined;
       }
@@ -115,7 +131,13 @@ Deno.serve(async (req) => {
       ]);
       if (documentsError) throw new Error(documentsError.message);
       if (eventsError) throw new Error(eventsError.message);
-      return json({ revalidation: comparisonRecord, documents: documents ?? [], events: events ?? [], sapWarning, sapFetchedAt: action === "compare" ? new Date().toISOString() : undefined });
+      let acknowledgedByName: string | undefined;
+      if (comparisonRecord.acknowledged_by) {
+        const { data: reviewer, error: reviewerError } = await admin.from("profiles").select("full_name").eq("id", comparisonRecord.acknowledged_by).maybeSingle();
+        if (reviewerError) throw new Error("Acknowledgement reviewer could not be loaded.");
+        acknowledgedByName = reviewer?.full_name || undefined;
+      }
+      return json({ acknowledgedByName, revalidation: comparisonRecord, documents: documents ?? [], events: events ?? [], sapWarning, sapFetchedAt: action === "compare" ? new Date().toISOString() : undefined });
     }
 
     if (action === "refresh_sap") {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { FIELDS, normalize, displayValue, compareField, reconciliationReadiness, sourceValue, kycValue, valueComparison, fieldEvidence, eligibleDocumentIds, retainEligibleSelections } from './existingVendorReconciliation.ts';
+import { FIELDS, normalize, displayValue, compareField, reconciliationReadiness, sourceValue, kycValue, valueComparison, fieldEvidence, eligibleDocumentIds, retainEligibleSelections, verificationStatus, documentSyncStatus } from './existingVendorReconciliation.ts';
 const base = () => ({ id: 'one', status: 'under_review', sap_master_snapshot: {}, current_sap_snapshot: {}, vendor_submitted_data: {}, kyc_api_results: {}, reconciliation_decisions: {} });
 describe('Existing Vendor Comparison', () => {
   test('display separates equal SAP values from KYC and preserves review eligibility', () => {
@@ -93,5 +93,38 @@ describe('Existing Vendor Comparison', () => {
     expect(displayValue('account_number', '0012345678')).toBe('••••5678');
     expect(displayValue('ifsc_code', 'AB')).toBe('••••');
     expect(displayValue('pan', null)).toBe('—');
+  });
+});
+
+describe('Simple Existing Vendor review statuses', () => {
+  const verifiedRecord = () => ({ ...base(), vendor_submitted_data: { statutory: { pan: 'ABCDE1234F', isGstRegistered: false, isMsmeRegistered: false }, bank: { accountNumber: '0012345678', ifscCode: 'HDFC0000001' } }, kyc_api_results: { pan: { verified: true, input: { pan: 'ABCDE1234F' } }, bank: { verified: true, input: { account: '0012345678', ifsc: 'HDFC0000001' } } } });
+  test('matching applicable saved evidence verifies without GST/MSME when explicitly unregistered', () => {
+    expect(verificationStatus(verifiedRecord())).toBe('Verified');
+  });
+  test('missing, unsuccessful or changed evidence stays pending even after acknowledgement', () => {
+    const r = verifiedRecord(); r.acknowledged_at = '2026-12-29T14:00:00Z';
+    r.kyc_api_results.pan.verified = false; expect(verificationStatus(r)).toBe('Pending');
+    r.kyc_api_results.pan.verified = true; r.kyc_api_results.bank.input.account = 'DIFFERENT'; expect(verificationStatus(r)).toBe('Pending');
+    expect(verificationStatus(base())).toBe('Pending');
+  });
+  test('registered GST and MSME require their own matching evidence', () => {
+    const r = verifiedRecord(); r.vendor_submitted_data.statutory.isGstRegistered = true; r.vendor_submitted_data.statutory.gstin = '36ABCDE1234F1Z5';
+    expect(verificationStatus(r)).toBe('Pending');
+    r.kyc_api_results.gst = { verified: true, input: { gstin: '36ABCDE1234F1Z5' } }; expect(verificationStatus(r)).toBe('Verified');
+    r.vendor_submitted_data.statutory.isMsmeRegistered = true; r.vendor_submitted_data.statutory.msmeNumber = 'UDYAM-TS-01-1234567'; expect(verificationStatus(r)).toBe('Pending');
+    r.kyc_api_results.msme = { verified: true, input: { udyamNumber: 'UDYAM-TS-01-1234567' } }; expect(verificationStatus(r)).toBe('Verified');
+  });
+  test('international data does not invent verification without a stored evidence contract', () => {
+    const r = verifiedRecord(); r.vendor_submitted_data.vendorType = 'international'; expect(verificationStatus(r)).toBe('Pending');
+  });
+  test('DMS sync requires confirmed identity/version, not an aggregate success count', () => {
+    const doc = { id: 'file', file_path: 'record/file.pdf', uploaded_at: '2026-12-29T10:00:00Z' };
+    const aggregate = { action: 'dms_sync_completed', created_at: '2026-12-29T11:00:00Z', details: { document_count: 1 } };
+    expect(documentSyncStatus(doc, [aggregate])).toBe('Pending');
+    const event = { ...aggregate, details: { documents: [{ id: 'file', file_path: 'record/file.pdf', success: true }] } };
+    expect(documentSyncStatus(doc, [event])).toBe('Synced');
+    expect(documentSyncStatus({ ...doc, file_path: 'record/replacement.pdf' }, [event])).toBe('Pending');
+    expect(documentSyncStatus({ ...doc, uploaded_at: '2026-12-29T12:00:00Z' }, [event])).toBe('Pending');
+    event.details.documents[0].success = false; expect(documentSyncStatus(doc, [event])).toBe('Pending');
   });
 });

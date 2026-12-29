@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] Add E-prefixed first-submission references, persistent review-only acknowledgement, simplified comparison/DMS status and a caller-scoped All Existing Vendor list. Applied migrations 0015/0016 and deployed reconciliation; old references and New Vendor numbering preserved.
+- [x] Verify numbering/concurrency, acknowledgement/access, verification/DMS statuses and browser navigation; documented exact self-hosted files and safe rollback. Isolated PostgreSQL tests and 56 focused Bun tests passed; controlled signed-in browser checked simple review, DMS and list pages/filters/access.
+- [ ] Roll out simple acknowledgement/E references/All Existing Vendor to Quality/Production and check real authorized records and private files; awaits self-hosted deployment/access.
+
 - [x] Add Vendor Data/Vendor DMS tabs, separate match/KYC/review indicators, saved-evidence Verify and current-document selection. Passed 36 focused tests and controlled signed-in browser checks for comments, decisions, bank pending review, pagination/selection cleanup, private preview/download, denied-file feedback and hidden-mode blocking. No server or schema changes.
 - [ ] Verify these tabs against real Quality/Production accounts and files; awaits self-hosted deployment/access. Controlled checks used fictional responses and made no live review decisions.
 - [ ] Implement selected-document DMS sending after the owner provides the API contract, authentication and success/completion rules. Selection must not call SAP before then.

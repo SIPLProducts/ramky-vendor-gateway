@@ -43,6 +43,7 @@ export const SCREENS: { key: string; label: string }[] = [
   { key: 'vendor_invitations_new', label: 'New Vendor Invitations' },
   { key: 'vendor_invitations_existing', label: 'Existing Vendor Invitations' },
   { key: 'existing_vendor_reconciliation', label: 'Existing Vendor Reconciliation' },
+  { key: 'existing_vendors', label: 'All Existing Vendor' },
   { key: 'custom_roles', label: 'Custom Roles' },
   { key: 'form_builder', label: 'Form Builder' },
   { key: 'sap_api_settings', label: 'SAP API Settings' },
@@ -60,7 +61,7 @@ interface Props {
 
 export const VENDOR_PROCESS_SCREENS = {
   new: ['vendor_invitations_new'],
-  existing: ['vendor_invitations_existing', 'existing_vendor_reconciliation'],
+  existing: ['vendor_invitations_existing', 'existing_vendor_reconciliation', 'existing_vendors'],
 } as const;
 
 export default function RolePermissions({ tenantId = null, tenantLabel = 'All Tenants (Global)' }: Props) {
@@ -127,6 +128,7 @@ export default function RolePermissions({ tenantId = null, tenantLabel = 'All Te
       if (!explicit.has('vendor_invitations_new')) m[key].vendor_invitations_new = !!m[key].vendor_invitations;
       if (!explicit.has('vendor_invitations_existing')) m[key].vendor_invitations_existing = !!m[key].vendor_invitations;
       if (!explicit.has('existing_vendor_reconciliation')) m[key].existing_vendor_reconciliation = !!m[key].sap_sync;
+      if (!explicit.has('existing_vendors')) m[key].existing_vendors = !!m[key].existing_vendor_reconciliation;
     };
     BUILTIN_ROLES.forEach((role) => applyFallback(role, (permsRes.data ?? []).filter((row) => row.role === role)));
     (customRolesRes.data ?? []).forEach((role) => applyFallback(`custom:${role.id}`, (customPermsRes.data ?? []).filter((row) => row.custom_role_id === role.id)));

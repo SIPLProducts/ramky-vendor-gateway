@@ -40,3 +40,13 @@ export function PaginatedRecords<T>({ items, children, resetKey = '' }: Paginate
     </>
   );
 }
+
+/** Server-filtered lists share the same pagination boundary without slicing a fetched page again. */
+export function RemotePaginatedRecords<T>({ items, totalItems, page, pageSize, onPageChange, onPageSizeChange, children }: {
+  items: readonly T[]; totalItems: number; page: number; pageSize: number;
+  onPageChange: (page: number) => void; onPageSizeChange: (size: number) => void;
+  children: (items: readonly T[]) => ReactNode;
+}) {
+  return <>{children(items)}<DataTablePagination currentPage={page} totalPages={Math.max(1, Math.ceil(totalItems / pageSize))}
+    pageSize={pageSize} totalItems={totalItems} onPageChange={onPageChange} onPageSizeChange={onPageSizeChange} /></>;
+}

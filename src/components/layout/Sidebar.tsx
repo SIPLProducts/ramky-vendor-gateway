@@ -84,6 +84,7 @@ const navItems: NavItem[] = [
 
   { label: 'SAP Sync', href: '/sap/sync', icon: RefreshCw, screenKey: 'sap_sync' },
   { label: 'Existing Vendor Reconciliation', href: '/sap/existing-vendor-reconciliation', icon: ClipboardCheck, screenKey: 'existing_vendor_reconciliation' },
+  { label: 'All Existing Vendor', href: '/existing-vendors', icon: Users, screenKey: 'existing_vendors' },
   { label: 'SAP API Settings', href: '/sap/api-settings', icon: Settings, screenKey: 'sap_api_settings' },
   { label: 'KYC API Settings', href: '/admin/kyc-api-settings', icon: ShieldCheck, screenKey: 'kyc_api_settings' },
   { label: 'All Vendors', href: '/vendors', icon: Users, screenKey: 'vendors' },

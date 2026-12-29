@@ -16,7 +16,7 @@ export function useScreenPermissions() {
       setLoading(true);
       const merged = new Set<string>();
       const explicitProcessPermissions = new Set<string>();
-      const processKeys = new Set(['vendor_invitations_new', 'vendor_invitations_existing', 'existing_vendor_reconciliation']);
+      const processKeys = new Set(['vendor_invitations_new', 'vendor_invitations_existing', 'existing_vendor_reconciliation', 'existing_vendors']);
 
       // 2. Custom roles assigned to this user (load first so we know whether to skip approver placeholder perms)
       const { data: assigns, error: aErr } = await supabase
@@ -57,6 +57,8 @@ export function useScreenPermissions() {
       if (!explicitProcessPermissions.has('vendor_invitations_new') && merged.has('vendor_invitations')) merged.add('vendor_invitations_new');
       if (!explicitProcessPermissions.has('vendor_invitations_existing') && merged.has('vendor_invitations')) merged.add('vendor_invitations_existing');
       if (!explicitProcessPermissions.has('existing_vendor_reconciliation') && merged.has('sap_sync')) merged.add('existing_vendor_reconciliation');
+
+      if (!explicitProcessPermissions.has('existing_vendors') && merged.has('existing_vendor_reconciliation')) merged.add('existing_vendors');
 
       if (!cancelled) {
         setAllowed(merged);

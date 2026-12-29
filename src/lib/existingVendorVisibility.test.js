@@ -7,7 +7,7 @@ test('missing setting defaults to visible and explicit saved Off remains hidden'
   expect(existingVendorScreenVisible({ visible: false })).toBe(false);
 });
 test('Off hides every Existing Vendor screen key but not New Vendor or shared screens', () => {
-  for (const key of ['vendor_invitations_existing','existing_vendor_reconciliation','existing_vendor_approvals']) {
+  for (const key of ['vendor_invitations_existing','existing_vendor_reconciliation','existing_vendor_approvals','existing_vendors']) {
     expect(isAvailableScreen(key, false)).toBe(false);
     expect(isAvailableScreen(key, true)).toBe(true);
   }

@@ -618,6 +618,13 @@ export type Database = {
             referencedRelation: "existing_vendor_revalidations"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "existing_vendor_approval_progress_revalidation_id_fkey"
+            columns: ["revalidation_id"]
+            isOneToOne: false
+            referencedRelation: "existing_vendor_review_summary"
+            referencedColumns: ["id"]
+          },
         ]
       }
       existing_vendor_documents: {
@@ -664,6 +671,13 @@ export type Database = {
             columns: ["revalidation_id"]
             isOneToOne: false
             referencedRelation: "existing_vendor_revalidations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "existing_vendor_documents_revalidation_id_fkey"
+            columns: ["revalidation_id"]
+            isOneToOne: false
+            referencedRelation: "existing_vendor_review_summary"
             referencedColumns: ["id"]
           },
         ]
@@ -714,10 +728,21 @@ export type Database = {
             referencedRelation: "existing_vendor_revalidations"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "existing_vendor_revalidation_events_revalidation_id_fkey"
+            columns: ["revalidation_id"]
+            isOneToOne: false
+            referencedRelation: "existing_vendor_review_summary"
+            referencedColumns: ["id"]
+          },
         ]
       }
       existing_vendor_revalidations: {
         Row: {
+          acknowledged_at: string | null
+          acknowledged_by: string | null
+          acknowledged_snapshot: string | null
+          acknowledgement_remark: string | null
           approval_mode: string
           bp_number: string | null
           buyer_user_id: string | null
@@ -755,6 +780,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          acknowledged_snapshot?: string | null
+          acknowledgement_remark?: string | null
           approval_mode: string
           bp_number?: string | null
           buyer_user_id?: string | null
@@ -791,6 +820,10 @@ export type Database = {
           vendor_user_id?: string | null
         }
         Update: {
+          acknowledged_at?: string | null
+          acknowledged_by?: string | null
+          acknowledged_snapshot?: string | null
+          acknowledgement_remark?: string | null
           approval_mode?: string
           bp_number?: string | null
           buyer_user_id?: string | null
@@ -2947,9 +2980,46 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      existing_vendor_review_summary: {
+        Row: {
+          acknowledged_at: string | null
+          acknowledged_by: string | null
+          acknowledgement_remark: string | null
+          acknowledgement_status: string | null
+          bp_number: string | null
+          buyer_company: string | null
+          created_at: string | null
+          dms_status: string | null
+          dms_synced_at: string | null
+          existing_vendor_code: string | null
+          existing_vendor_name: string | null
+          id: string | null
+          reference_number: string | null
+          sap_vendor_code: string | null
+          status: string | null
+          submitted_at: string | null
+          tenant_id: string | null
+          updated_at: string | null
+          vendor_name: string | null
+          verification_status: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "existing_vendor_revalidations_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
+      acknowledge_existing_vendor: {
+        Args: { _expected_updated_at: string; _id: string; _remark: string }
+        Returns: Json
+      }
       approver_visible_vendor_ids: {
         Args: { _user_id: string }
         Returns: string[]
@@ -2995,6 +3065,22 @@ export type Database = {
         Returns: boolean
       }
       dashboard_reader_scope: { Args: { _user_id: string }; Returns: string }
+      existing_vendor_evidence_value: {
+        Args: { entry: Json; keys: string[] }
+        Returns: string
+      }
+      existing_vendor_normalized_identifier: {
+        Args: { value: string }
+        Returns: string
+      }
+      existing_vendor_review_identity: {
+        Args: { kyc: Json; sap: Json; submitted: Json }
+        Returns: string
+      }
+      existing_vendor_verification_status: {
+        Args: { results: Json; submitted: Json }
+        Returns: string
+      }
       get_invitation_by_token: {
         Args: { _token: string }
         Returns: {

@@ -30,3 +30,5 @@
 - Keep Existing Vendor Revalidation records, documents, approvals and audit events separate from new-vendor tables; each invitation selects direct reconciliation or Standard Approval, and Standard Approval reuses the shared buyer/company matrix without writing `vendors` or `vendor_approval_progress`. Both existing-vendor entry points render the shared `VendorRegistration` through the existing-mode persistence adapter; server-side SAP identity fields remain authoritative and shared-form document/KYC writes stay in Process B storage.
 
 - Authorize existing-vendor on-behalf drafts by recorded creator plus current company/process access; never claim a vendor session or overwrite vendor_user_id with the buyer, and auto-complete only that submitting buyer’s Buyer stage.
+
+- Allocate Existing Vendor references from a separate first-submission sequence and keep acknowledgement separate from KYC, reconciliation and SAP/DMS state; identifiers and reviewer receipts must never change New Vendor numbering or grant update authority.

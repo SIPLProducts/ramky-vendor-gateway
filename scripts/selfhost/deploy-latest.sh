@@ -310,6 +310,13 @@ if [[ $SKIP_MIG -eq 0 && -d "$SOURCE_DIR/supabase/migrations" ]]; then
     exit 1
   fi
 
+  for REVIEW_MIGRATION in 0015_existing_vendor_simple_review_and_references 0016_existing_vendor_review_list_access; do
+    REVIEW_SOURCE="$SOURCE_DIR/drizzle/migrations/$REVIEW_MIGRATION.sql"
+    if [[ ! -f "$REVIEW_SOURCE" ]]; then echo "ERROR: required Existing Vendor review migration is missing: $REVIEW_MIGRATION" >&2; exit 1; fi
+    if [[ "$REVIEW_MIGRATION" == 0015* ]]; then REVIEW_STAMP=20261229144000; else REVIEW_STAMP=20261229144300; fi
+    cp -f "$REVIEW_SOURCE" "$MIG_DIR/${REVIEW_STAMP}_${REVIEW_MIGRATION#*_}.sql"
+  done
+
   RUNNER="$APP_ROOT/run-migrations.sh"
   # Always refresh the runner so deployment fixes are not hidden by an older copy.
   cp -f "$SOURCE_DIR/scripts/selfhost/run-migrations.sh" "$RUNNER"

@@ -48,6 +48,7 @@ export function CustomRolePermissionsMatrix({ customRoleId, onDirtyChange, onSav
       if (!explicit.has('vendor_invitations_new')) map.vendor_invitations_new = !!map.vendor_invitations;
       if (!explicit.has('vendor_invitations_existing')) map.vendor_invitations_existing = !!map.vendor_invitations;
       if (!explicit.has('existing_vendor_reconciliation')) map.existing_vendor_reconciliation = !!map.sap_sync;
+      if (!explicit.has('existing_vendors')) map.existing_vendors = !!map.existing_vendor_reconciliation;
       setSaved(map);
       setDraft(map);
       setLoading(false);

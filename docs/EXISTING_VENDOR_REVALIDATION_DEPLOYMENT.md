@@ -251,3 +251,47 @@ Vendor DMS allows current-document selection across pages, Select All and Clear 
 Verification: 36 focused tests passed. Controlled signed-in Chromium checks exercised equal values with missing KYC, changed invitation SAP, missing evidence, read-only Verify, Accept/Retain/Clarify with comments, bank pending second review, selection across pages/tabs, refresh cleanup, image preview/rotation, nonempty downloaded PNG, denied-file feedback and hidden-mode blocking without comparison calls. All service responses and vendor details in these checks were fictional; real private-file authorization and Quality/Production rollout remain pending. Rollback restores the backed-up `dist/`.
 
 The selected-document integration waits for endpoint/authentication and request/response samples, including partial-success and completion rules. Provide private credentials through Secrets, never chat. A later server change must send only authorized current selected documents and require explicit SAP confirmation before recording success; a successful subset must not automatically complete the entire application.
+
+## Simple acknowledgement, E references and All Existing Vendor (29 December 2026)
+
+This section supersedes the old daily Existing Vendor numbering and visible Accept/Retain review controls above. Existing tickets retain their issued references. Future first submissions use the separate portal-wide sequence `E00001`, `E00002`, etc.; resubmission keeps the reference. New Vendor numbering is unchanged. Sequence gaps are normal and numbers beyond E99999 are not truncated.
+
+The **All Existing Vendor** page at `/existing-vendors` uses the security-invoker `existing_vendor_review_summary` view. Search/filter/count/page reads execute under the signed-in user's existing row access, with an additional `existing_vendors` screen gate. That screen inherits reconciliation access only when no explicit setting exists; an explicit denial wins. An explicit grant does not broaden record or file access. Compare requires reconciliation permission; list and View Details do not call SAP.
+
+Verification uses matching saved PAN/bank and applicable registered GST/MSME identifier evidence. Missing/failed evidence is Pending. Explicitly unregistered GST/MSME does not block aggregate verification. The current international registration adapter does not save this KYC evidence contract, so international records stay Pending rather than inventing a successful verification. Row-level name evidence remains distinct from aggregate identifier verification.
+
+Acknowledgement requires an open reconciliation record, reviewer screen/record access, a remark and the current saved comparison version. `acknowledge_existing_vendor` records the signed-in actor, time, remark and reviewed identity atomically with its event. Duplicate requests do not duplicate the receipt. SAP, submitted-data or saved-KYC changes invalidate it. It never marks KYC passed, reconciles, chooses SAP values or sends data. The Event Timeline card is removed, but audit history and comments remain. Existing server decision/update methods and independent bank-review safeguards remain unchanged and are not called by this simplified screen.
+
+DMS shows the recorded overall Synced/Pending and conservative per-file statuses. Historic aggregate document counts cannot prove individual versions synced. A per-file success requires an explicitly successful event identifying its document ID and path after its upload. Existing sync functions are not changed to manufacture that evidence. New/replaced/unconfirmed files remain Pending. Selected-document sending remains disabled until the API contract is supplied.
+
+### Exact rollout files
+
+1. Back up the working frontend `dist/`, deployed `manage-existing-vendor-reconciliation/`, its `_shared/` dependencies and the database using your established self-hosted backup procedure. Keep environment settings/private credentials unchanged.
+2. Apply **only these new migrations**, once, in this order, using the established self-hosted migration runner:
+   - `drizzle/migrations/0015_existing_vendor_simple_review_and_references.sql`
+   - `drizzle/migrations/0016_existing_vendor_review_list_access.sql`
+   Both require the previously deployed Process B schema. Do not rerun historical migrations manually. The latest deployment script copies these as `20261229144000_existing_vendor_simple_review_and_references.sql` and `20261229144300_existing_vendor_review_list_access.sql`.
+3. Reload the Data API schema after application: `NOTIFY pgrst, 'reload schema';` through your existing SQL administration connection.
+4. Deploy `supabase/functions/manage-existing-vendor-reconciliation/index.ts` with the complete existing `_shared/` directory. Keep the main worker entrypoint and recreate/reload function workers by the established procedure. No other function source changes are required.
+5. Build the complete frontend with Quality/Production's existing settings and replace `dist/` as a whole, keeping nginx-readable permissions. Updated frontend sources are:
+   - `src/App.tsx`
+   - `src/pages/AllExistingVendors.tsx`
+   - `src/pages/ExistingVendorReconciliation.tsx`
+   - `src/pages/RolePermissions.tsx`
+   - `src/components/layout/Sidebar.tsx` and `MobileHeader.tsx`
+   - `src/components/admin/CustomRolePermissionsMatrix.tsx`
+   - `src/components/ui/paginated-records.tsx`
+   - `src/hooks/useScreenPermissions.tsx`
+   - `src/lib/existingVendorAvailability.ts` and `existingVendorReconciliation.ts`
+   - regenerated `src/integrations/supabase/types.ts` (do not edit it manually).
+6. Check first submission/resubmission, old ticket references, both list permission choices, search/filter/pages, Compare/Back, review remark/acknowledgement, refreshed-data invalidation, saved verification, DMS Pending and hidden-screen configuration. Never create a real SAP transaction merely to test acknowledgement.
+
+### Rollback
+
+Restore backed-up frontend and function sources first. The migrations are additive except replacing the Existing Vendor allocator and adding an explicit list fallback to the screen helper. Leave new columns/view/receipt history in place for safe frontend rollback. Do **not** drop them or renumber issued E references. If numbering must revert, restore the prior allocator definition in a separately reviewed forward migration; issued references still remain frozen. Restore the previous screen-helper definition only if required. Never restore the entire database over new business submissions just to undo presentation changes.
+
+### Retained verification
+
+Focused Bun tests cover matching/failed/missing/applicable KYC, version-specific DMS evidence, PAN labels, visibility, existing bank decisions and acknowledgement input/refusal. The isolated PostgreSQL suite applies both actual migrations plus the original New Vendor trigger, then exercises first submission/resubmission/legacy numbering, large references, concurrent allocation, required remark, stale comparison, duplicate receipts, invalidation, screen denial, RLS and closed/unauthorized callers. Run it with `nix shell nixpkgs#postgresql -c bash supabase/functions/manage-existing-vendor-reconciliation/test-review-db.sh`; it creates and removes a local fixture database and must never be pointed at Cloud or a deployed environment.
+
+Controlled signed-in Chromium checks cover simplified comparisons, saved evidence, review/remark requirements, stale acknowledgement failure, saved acknowledgement, DMS selection/status, cap-safe list pages/filter/search/details/Compare return, explicit screen denial and hidden-mode no-call behavior. Fictional responses are used; real Quality/Production workflow/private SAP verification remains pending self-hosted deployment and access.

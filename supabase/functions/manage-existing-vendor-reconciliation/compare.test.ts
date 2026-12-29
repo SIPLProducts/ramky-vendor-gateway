@@ -6,6 +6,7 @@ let fresh: any;
 let denied = false;
 let lookupError = false;
 let cached = false;
+let rpcError = false; const rpcCalls: any[] = [];
 const writes: any[] = [];
 const calls: any[] = [];
 const admin = {
@@ -29,6 +30,7 @@ mock.module('../_shared/auth.ts', () => ({
 mock.module('../_shared/existing-vendor.ts', () => ({
   corsHeaders: {}, json: (body: any, status = 200) => new Response(JSON.stringify(body), { status }),
   adminClient: () => admin,
+  existingCallerClient: () => ({ ...admin, rpc: async (name: string, args: any) => { rpcCalls.push({ name, args }); return { data: name === "acknowledge_existing_vendor" ? { success: true } : !denied, error: rpcError ? { message: "Vendor data changed" } : null }; } }),
   requireScreen: async () => { if (denied) throw new Error('Access denied'); },
   hasScreen: async () => !denied,
   lookupSapVendorMaster: async (...args: any[]) => {
@@ -41,7 +43,7 @@ mock.module('../_shared/existing-vendor.ts', () => ({
 (globalThis as any).Deno = { serve: (value: any) => { handler = value; } };
 await import('./index.ts');
 beforeEach(() => {
-  writes.length = 0; calls.length = 0; denied = false; lookupError = false; cached = false;
+  writes.length = 0; calls.length = 0; rpcCalls.length = 0; rpcError = false; denied = false; lookupError = false; cached = false;
   record = { id: 'record', tenant_id: 'company', sap_vendor_code: '1017580', status: 'under_review', current_sap_snapshot: { pan: 'AAUFN8390A' }, reconciliation_decisions: { pan: { decision: 'retain_sap', status: 'confirmed' } } };
   fresh = { pan: 'AAUFN8390A' };
 });
@@ -88,4 +90,21 @@ test('ordinary View Details never makes a SAP request', async () => {
   expect((await invoke('detail')).status).toBe(200);
   expect(calls).toHaveLength(0);
   expect(writes).toHaveLength(0);
+});
+const acknowledge = (payload: any = {}) => handler(new Request('https://example.test', { method: 'POST', body: JSON.stringify({ action: 'acknowledge', id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', remark: 'Reviewed saved evidence', expectedUpdatedAt: '2026-12-29T10:00:00Z', ...payload }) }));
+test('acknowledgement delegates to authenticated atomic receipt without SAP or admin writes', async () => {
+  expect((await acknowledge()).status).toBe(200);
+  expect(rpcCalls).toEqual([{ name: 'acknowledge_existing_vendor', args: { _id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', _remark: 'Reviewed saved evidence', _expected_updated_at: '2026-12-29T10:00:00Z' } }]);
+  expect(calls).toHaveLength(0); expect(writes).toHaveLength(0);
+});
+test('empty remark, invalid record and invalid comparison version cannot acknowledge', async () => {
+  expect((await acknowledge({ remark: ' ' })).status).toBe(400);
+  expect((await acknowledge({ id: 'bad' })).status).toBe(400);
+  expect((await acknowledge({ expectedUpdatedAt: 'bad' })).status).toBe(400);
+  expect(rpcCalls).toHaveLength(0);
+});
+test('atomic acknowledgement refusal is surfaced without fallback or SAP call', async () => {
+  rpcError = true; const response = await acknowledge();
+  expect(response.status).toBe(400); expect((await response.json()).error).toContain('Vendor data changed');
+  expect(calls).toHaveLength(0); expect(writes).toHaveLength(0);
 });

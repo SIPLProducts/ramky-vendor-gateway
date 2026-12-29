@@ -1,0 +1,33 @@
+CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
+CREATE SCHEMA auth;
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+GRANT USAGE ON SCHEMA public,auth TO authenticated,anon,service_role;
+CREATE TYPE public.app_role AS ENUM('admin','approver');
+CREATE TABLE public.user_roles(user_id uuid,role public.app_role);
+CREATE TABLE public.user_custom_roles(user_id uuid,custom_role_id uuid);
+CREATE TABLE public.custom_roles(id uuid,is_active boolean,tenant_id uuid);
+CREATE TABLE public.custom_role_screen_permissions(custom_role_id uuid,screen_key text,can_access boolean);
+CREATE TABLE public.role_screen_permissions(role public.app_role,screen_key text,can_access boolean,tenant_id uuid);
+CREATE TABLE public.tenants(id uuid PRIMARY KEY,name text);
+CREATE TABLE public.vendor_reference_counters(date date PRIMARY KEY,last_seq integer,updated_at timestamptz);
+CREATE TABLE public.vendors(id uuid DEFAULT gen_random_uuid(),status text,reference_number text,submitted_at timestamptz,submit_ref_locked_at timestamptz);
+CREATE TABLE public.existing_vendor_revalidations(
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),tenant_id uuid,sap_vendor_code text,bp_number text,vendor_name text,existing_vendor_code text,existing_vendor_name text,reference_number text UNIQUE,status text DEFAULT 'draft',created_at timestamptz DEFAULT now(),updated_at timestamptz DEFAULT now(),submitted_at timestamptz,submit_ref_locked_at timestamptz,dms_synced_at timestamptz,created_by uuid,updated_by uuid,
+ current_sap_snapshot jsonb DEFAULT '{}',vendor_submitted_data jsonb DEFAULT '{}',kyc_api_results jsonb DEFAULT '{}',reconciliation_decisions jsonb DEFAULT '{}');
+CREATE TABLE public.existing_vendor_revalidation_events(id uuid DEFAULT gen_random_uuid(),revalidation_id uuid,action text,acted_by uuid,comments text,details jsonb,created_at timestamptz DEFAULT now());
+CREATE FUNCTION public.can_access_screen(_user_id uuid,_screen_key text,_tenant_id uuid DEFAULT NULL) RETURNS boolean LANGUAGE sql AS $$ SELECT false $$;
+CREATE FUNCTION public.can_view_existing_vendor_revalidation(_user_id uuid,_revalidation_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$ SELECT EXISTS(SELECT 1 FROM existing_vendor_revalidations r WHERE r.id=_revalidation_id AND (r.created_by=_user_id OR EXISTS(SELECT 1 FROM user_roles WHERE user_id=_user_id AND role='admin'))) $$;
+CREATE FUNCTION public.assign_existing_vendor_reference_number() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;
+CREATE TRIGGER existing_vendor_assign_reference_number BEFORE INSERT OR UPDATE OF submitted_at,status ON public.existing_vendor_revalidations FOR EACH ROW EXECUTE FUNCTION public.assign_existing_vendor_reference_number();
+CREATE FUNCTION public.test_updated() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.updated_at:=clock_timestamp(); RETURN NEW; END $$;
+CREATE TRIGGER updated BEFORE UPDATE ON public.existing_vendor_revalidations FOR EACH ROW EXECUTE FUNCTION public.test_updated();
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO authenticated;
+ALTER TABLE public.existing_vendor_revalidations ENABLE ROW LEVEL SECURITY;
+CREATE POLICY fixture_visible ON public.existing_vendor_revalidations FOR SELECT TO authenticated USING(public.can_view_existing_vendor_revalidation((SELECT auth.uid()),id));
+ALTER TABLE public.tenants ENABLE ROW LEVEL SECURITY;
+CREATE POLICY fixture_company ON public.tenants FOR SELECT TO authenticated USING(true);
+INSERT INTO public.tenants VALUES('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Fixture Company');
+INSERT INTO public.user_roles VALUES('11111111-1111-4111-8111-111111111111','admin');
+INSERT INTO public.role_screen_permissions VALUES('admin','existing_vendor_reconciliation',true,NULL);
+INSERT INTO public.existing_vendor_revalidations(id,tenant_id,created_by,reference_number,status,submitted_at) VALUES('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','20261216001','under_review',now());
+CREATE FUNCTION public.test_assert(ok boolean,message text) RETURNS void LANGUAGE plpgsql AS $$ BEGIN IF ok IS DISTINCT FROM true THEN RAISE EXCEPTION 'FAIL: %',message; END IF; END $$;

@@ -17,6 +17,7 @@ import Landing from "./pages/Landing";
 import VendorRegistration from "./pages/VendorRegistration";
 import ExistingVendorRevalidation from "./pages/ExistingVendorRevalidation";
 import ExistingVendorReconciliation from "./pages/ExistingVendorReconciliation";
+import AllExistingVendors from "./pages/AllExistingVendors";
 import ExistingVendorApprovals from "./pages/ExistingVendorApprovals";
 
 
@@ -92,6 +93,7 @@ const App = () => (
                 <Route path="/finance/review" element={<FinanceReview />} />
                 <Route path="/purchase/approval" element={<PurchaseApproval />} />
                 <Route path="/sap/sync" element={<SAPSync />} />
+                <Route path="/existing-vendors" element={<ExistingVendorVisibilityBoundary><AllExistingVendors /></ExistingVendorVisibilityBoundary>} />
                 <Route path="/sap/existing-vendor-reconciliation" element={<ExistingVendorVisibilityBoundary><ExistingVendorReconciliation /></ExistingVendorVisibilityBoundary>} />
                 <Route path="/existing-vendor/reconciliation/:id" element={<ExistingVendorVisibilityBoundary><ExistingVendorReconciliation /></ExistingVendorVisibilityBoundary>} />
                 <Route path="/approvals/existing-vendor" element={<ExistingVendorVisibilityBoundary><ExistingVendorApprovals /></ExistingVendorVisibilityBoundary>} />

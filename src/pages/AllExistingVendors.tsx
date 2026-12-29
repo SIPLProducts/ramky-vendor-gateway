@@ -1,0 +1,83 @@
+import { useQuery } from '@tanstack/react-query';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { supabase } from '@/integrations/supabase/client';
+import { useScreenPermissions } from '@/hooks/useScreenPermissions';
+import { RemotePaginatedRecords } from '@/components/ui/paginated-records';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ApiLoader } from '@/components/common/ApiLoader';
+import { VendorReviewDialog } from '@/components/vendor/VendorReviewDialog';
+import { formatDateTime } from '@/lib/dateFormat';
+import type { Revalidation } from '@/lib/existingVendorReconciliation';
+
+export default function AllExistingVendors() {
+  const permissions = useScreenPermissions();
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const [viewRecord, setViewRecord] = useState<Revalidation | null>(null);
+  const search = params.get('search') || '';
+  const verification = ['Verified', 'Pending'].includes(params.get('verification') || '') ? params.get('verification')! : '';
+  const acknowledgement = ['Acknowledged', 'Pending'].includes(params.get('acknowledgement') || '') ? params.get('acknowledgement')! : '';
+  const dms = ['Synced', 'Pending'].includes(params.get('dms') || '') ? params.get('dms')! : '';
+  const pageSize = [10, 20, 30, 50].includes(Number(params.get('size'))) ? Number(params.get('size')) : 10;
+  const requestedPage = Number(params.get('page'));
+  const page = Number.isFinite(requestedPage) ? Math.max(1, Math.floor(requestedPage || 1)) : 1;
+  const change = (key: string, value: string) => setParams(previous => {
+    const next = new URLSearchParams(previous); value ? next.set(key, value) : next.delete(key);
+    if (key !== 'page') next.delete('page'); return next;
+  });
+  const query = useQuery({ queryKey: ['all-existing-vendors', search, verification, acknowledgement, dms, page, pageSize], enabled: !permissions.loading && permissions.can('existing_vendors'), queryFn: async () => {
+    const start = (page - 1) * pageSize;
+    let rows: any[] = []; let total = 0;
+    // Advance by returned rows, not requested size: a lower Data API cap must not hide records.
+    do {
+      let request = supabase.from('existing_vendor_review_summary').select('id,tenant_id,sap_vendor_code,bp_number,vendor_name,existing_vendor_code,existing_vendor_name,reference_number,status,created_at,updated_at,submitted_at,verification_status,acknowledgement_status,acknowledged_at,acknowledged_by,acknowledgement_remark,dms_status,buyer_company', { count: 'exact' })
+        .order('created_at', { ascending: false }).order('id', { ascending: false }).range(start + rows.length, start + pageSize - 1);
+      const safe = search.trim().replace(/[^\p{L}\p{N}\s_-]/gu, '').slice(0, 100).replace(/[_%]/g, '');
+      if (safe) request = request.or(`reference_number.ilike.%${safe}%,vendor_name.ilike.%${safe}%,sap_vendor_code.ilike.%${safe}%`);
+      if (verification) request = request.eq('verification_status', verification);
+      if (acknowledgement) request = request.eq('acknowledgement_status', acknowledgement);
+      if (dms) request = request.eq('dms_status', dms);
+      const { data, error, count } = await request;
+      if (error) throw error;
+      total = count ?? 0;
+      if (!data?.length) break;
+      rows = [...rows, ...data];
+    } while (rows.length < pageSize && start + rows.length < total);
+    return { rows, total };
+  } });
+  useEffect(() => {
+    if (query.data && page > Math.max(1, Math.ceil(query.data.total / pageSize))) change('page', String(Math.max(1, Math.ceil(query.data.total / pageSize))));
+  }, [query.data?.total, page, pageSize]);
+  if (permissions.loading) return <ApiLoader label="Loading screen access…" />;
+  if (!permissions.can('existing_vendors')) return <main className="p-6"><p role="alert">You do not have access to All Existing Vendor.</p></main>;
+  return <main className="space-y-6 p-6">
+    <header><h1 className="text-2xl font-semibold">All Existing Vendor</h1><p className="text-muted-foreground">Existing Vendor records you can access, with separate verification, acknowledgement and DMS statuses.</p></header>
+    <Card><CardHeader><CardTitle>Existing Vendors</CardTitle></CardHeader><CardContent className="space-y-4">
+      <div className="grid gap-4 md:grid-cols-4">
+        <label className="space-y-2"><span className="text-sm">Search Existing Vendors</span><Input value={search} onChange={e => change('search', e.target.value)} placeholder="Reference, vendor name or SAP code" /></label>
+        <StatusFilter label="Verification Status" value={verification} options={['Verified', 'Pending']} onChange={value => change('verification', value)} />
+        <StatusFilter label="Acknowledgement Status" value={acknowledgement} options={['Acknowledged', 'Pending']} onChange={value => change('acknowledgement', value)} />
+        <StatusFilter label="DMS Status" value={dms} options={['Synced', 'Pending']} onChange={value => change('dms', value)} />
+      </div>
+      <Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>Refresh Existing Vendors</Button>
+      {query.isPending ? <ApiLoader label="Loading Existing Vendors…" /> : query.isError ? <div role="alert"><p>Unable to load Existing Vendors. Check your access and try again.</p><Button variant="outline" onClick={() => void query.refetch()}>Try Again</Button></div> : <>
+        <RemotePaginatedRecords items={query.data.rows} totalItems={query.data.total} page={page} pageSize={pageSize} onPageChange={n => change('page', String(n))} onPageSizeChange={n => change('size', String(n))}>{rows => <div className="overflow-x-auto rounded-md border"><Table><TableHeader><TableRow>{['Reference', 'SAP Vendor Code', 'Vendor Name', 'Company', 'Submitted Date', 'Workflow Status', 'Verification', 'Acknowledgement', 'DMS', 'Actions'].map(label => <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader><TableBody>{!rows.length ? <TableRow><TableCell colSpan={10}>No Existing Vendors match these filters.</TableCell></TableRow> : rows.map(r => <TableRow key={r.id}>
+          <TableCell className="font-mono">{r.reference_number || 'Not submitted'}</TableCell><TableCell>{r.sap_vendor_code}</TableCell><TableCell className="font-medium">{r.vendor_name || 'Unnamed Vendor'}</TableCell><TableCell>{r.buyer_company || '—'}</TableCell><TableCell>{r.submitted_at ? formatDateTime(r.submitted_at) : '—'}</TableCell><TableCell>{r.status?.replace(/_/g, ' ')}</TableCell>
+          <TableCell><Badge variant={r.verification_status === 'Verified' ? 'default' : 'secondary'}>{r.verification_status}</Badge></TableCell><TableCell><Badge variant="outline">{r.acknowledgement_status}</Badge></TableCell><TableCell><Badge variant="outline">{r.dms_status}</Badge></TableCell>
+          <TableCell><div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => setViewRecord(r as Revalidation)}>View Details<span className="sr-only"> {r.vendor_name}</span></Button>{permissions.can('existing_vendor_reconciliation') && <Button size="sm" variant="outline" onClick={() => navigate(`/existing-vendor/reconciliation/${r.id}?from=all`)}>Compare<span className="sr-only"> {r.vendor_name}</span></Button>}</div></TableCell>
+        </TableRow>)}</TableBody></Table></div>}</RemotePaginatedRecords>
+      </>}
+    </CardContent></Card>
+    <VendorReviewDialog existingVendor={viewRecord} open={!!viewRecord} onOpenChange={open => { if (!open) setViewRecord(null); }} description="Review Existing Vendor details" allowDocumentDownload readOnly />
+  </main>;
+}
+
+function StatusFilter({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (value: string) => void }) {
+  return <div className="space-y-2"><span className="text-sm">{label}</span><Select value={value || 'all'} onValueChange={next => onChange(next === 'all' ? '' : next)}><SelectTrigger aria-label={label}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All</SelectItem>{options.map(option => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent></Select></div>;
+}

@@ -5,6 +5,7 @@ export type Values = Partial<Record<Field, unknown>> & Record<string, any>;
 export interface Decision { decision: 'accept_vendor' | 'retain_sap'; status?: string }
 export interface Revalidation {
   id: string; vendor_name?: string; sap_vendor_code?: string; bp_number?: string; status: string;
+  updated_at?: string; acknowledged_at?: string | null; acknowledged_by?: string | null; acknowledgement_remark?: string | null; acknowledged_snapshot?: string | null; dms_synced_at?: string | null; verification_status?: string;
   reference_number?: string | null; buyer_company?: string | null; invited_by_name?: string | null;
   invited_by_email?: string | null; gstin?: string | null; location?: string | null;
   sap_master_snapshot: Values; current_sap_snapshot: Values; vendor_submitted_data: Values;
@@ -96,4 +97,22 @@ export function eligibleDocumentIds(documents: readonly { id: string; is_current
 export function retainEligibleSelections(selected: readonly string[], eligible: readonly string[]) {
   const allowed = new Set(eligible);
   return [...new Set(selected)].filter(id => allowed.has(id));
+}
+
+
+/** Aggregate saved identifier evidence, never acknowledgement or SAP comparison. */
+export function verificationStatus(record: Revalidation): 'Verified' | 'Pending' {
+  const data = record.vendor_submitted_data || {};
+  if (data.vendorType === 'international') return 'Pending'; // No stored international KYC contract yet.
+  const applicable: Field[] = ['pan', 'account_number', 'ifsc_code'];
+  if ((data.statutory?.isGstRegistered ?? data.isGstRegistered ?? data.gst?.registered) !== false) applicable.push('gstin');
+  if ((data.statutory?.isMsmeRegistered ?? data.isMsmeRegistered ?? data.msme?.registered) !== false) applicable.push('msme_number');
+  return applicable.every(field => fieldEvidence(record, field).kycVerified) ? 'Verified' : 'Pending';
+}
+export function documentSyncStatus(doc: { id: string; file_path: string; uploaded_at?: string }, events: readonly { action: string; created_at: string; details?: any }[]): 'Synced' | 'Pending' {
+  const confirmed = events.some(event => event.action === 'dms_sync_completed' &&
+    Array.isArray(event.details?.documents) && event.details.documents.some((file: any) =>
+      file.id === doc.id && file.file_path === doc.file_path && file.success === true &&
+      !!doc.uploaded_at && Date.parse(event.created_at) >= Date.parse(doc.uploaded_at)));
+  return confirmed ? 'Synced' : 'Pending';
 }
