@@ -26,6 +26,8 @@ Make Existing Vendor screens easier to use and let All Existing Vendor show the 
 
 ## 3. Light-green acknowledged rows
 - Apply a light-green background to rows with a valid saved field acknowledgement in both comparison sections and the read-only preview.
+- Once acknowledged, replace that row's Acknowledge button with the saved Acknowledged status, reviewer, date and remark. There is no enabled repeat-acknowledgement button on a valid acknowledged row.
+- In the editable reconciliation screen, pending rows retain the Acknowledge button subject to existing access and record-state rules. In the All Existing Vendor read-only preview, pending rows show Pending without an action button.
 - Keep Matched, Different, Missing Data and KYC badges separate and readable; acknowledgement is not KYC verification or SAP synchronization.
 - Pending or invalidated acknowledgements must not receive the acknowledged-row styling.
 
