@@ -41,18 +41,29 @@ The PAN holder's personal name is no longer used for Legal Name. Show a separate
 
 Read submitted PAN Holder Name from the saved registration and returned PAN Holder Name from the PAN response. Show the same-value result between those two names without claiming a SAP match. Do not substitute SAP Legal Name when the SAP holder name is absent. This extra display row does not add a twentieth required acknowledgement or invalidate saved nineteen-field reviews.
 
-### 2. Show the KYC value in the table, remove the popup
+### 2. Add MSME Entity Name and Account Holder Name
+
+- Add **MSME Entity Name** as a separate display row, reading the saved submitted enterprise name and the saved MSME evidence independently.
+- **Account Holder Name** already appears in Contact, Address & Classification. Move its existing row into the main comparison table and add its saved bank evidence there; do not duplicate it or change its existing acknowledgement identity.
+- For reference 20261216003, the submitted MSME Entity Name is **Sri Krishna Harsha Hydraulics**, but MSME verification was skipped. Show **Not Applicable — MSME not registered**, not Verified merely because a name was saved.
+- The submitted Account Holder Name is **SRI KRISHNA HARSHA HYDRAULICS**. The saved bank evidence contains this name only in its request input, not its response data. Show **No saved bank-returned holder name** rather than calling that input a returned or verified name.
+- Show an actual SAP name only when the saved SAP response contains that distinct field. Missing SAP names stay a dash; never borrow Legal Name.
+- PAN Holder Name and MSME Entity Name are added display rows only. The Account Holder Name row retains its existing acknowledgement requirement. Total required acknowledgements stays nineteen.
+
+### 3. Show saved KYC details in the table, remove the popup
 
 The field table keeps its six columns, with the eye button replaced by the actual value:
 
 ```text
-Field | Current SAP | Vendor Submitted Details | Comparison | KYC Returned | Acknowledgement
+Field | Current SAP | Vendor Submitted Details | Comparison | Saved KYC Details | Acknowledgement
 ```
 
 The KYC column shows:
-- the value the verification returned (or a dash when there is none)
+- the saved evidence value (or a dash when there is none), identifying response data versus request input or form-derived snapshot; never describe request inputs as API-returned values
 - a small source tag: GST, PAN, Bank or MSME
-- the Verified / Pending badge, meaning the KYC value matches the submitted value
+- a Verified / Pending badge only when the saved evidence supports it, with Not Applicable for explicitly skipped checks; a saved input or matching copied value alone is not proof of verification
+
+The existing submission serializer builds KYC snapshots from registration fields. Therefore, matching saved values must not be presented as independent proof of what the provider returned. Preserve existing review/completion rules while making this evidence limitation visible.
 
 The Legal Name row must clearly preserve both values requested by the owner:
 
@@ -66,13 +77,13 @@ A one-line explanation sits above the table: Comparison is Current SAP against V
 
 The "Saved KYC Evidence" popup is removed.
 
-### 3. Review rules stay exactly as they are
+### 4. Review rules stay exactly as they are
 
 - All nineteen fields still need acknowledgement.
 - Matched fields still auto-record the reviewer; Different or Missing Data still needs your remark.
 - The clarification lock still disables acknowledgement while a record awaits vendor clarification.
 - Vendor Data Verified and Completed after DMS sync are unchanged.
-- Contact, Address & Classification rows keep no KYC value, as now.
+- Contact, Address & Classification rows keep no inferred KYC value. Account Holder Name moves to the main table with its existing acknowledgement intact.
 - Acknowledged rows keep their light green background.
 
 ## Technical details
@@ -85,6 +96,7 @@ The "Saved KYC Evidence" popup is removed.
 
 - Unit tests assert Legal Name reads the GST business name rather than the PAN holder name, Trade Name reads the GST trade name, and PAN / GSTIN / MSME / bank fields still read their own sources.
 - Check the separate PAN Holder Name row shows submitted and PAN-returned names independently, handles absent SAP holder names honestly, and leaves acknowledgement requirements unchanged.
+- Check MSME Entity Name with registered, skipped and missing evidence cases; bank holder name with response data, input-only and missing data cases; moving Account Holder Name preserves its acknowledgement and does not duplicate the row.
 - Existing review-rule tests still pass: nineteen-field gate, remark requirement, clarification lock, DMS gating.
 - Browser check on the comparison screen: KYC column shows value plus source tag for every row, no popup trigger remains, acknowledged rows still turn light green, and the Acknowledge button behaves the same.
 - Final build check.
