@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { FIELDS, REVIEW_FIELDS, normalize, displayValue, compareField, reconciliationReadiness, sourceValue, kycValue, valueComparison, fieldEvidence, reviewComparison, acknowledgedFieldCount, allFieldsAcknowledged, dataVerificationStatus, overallReviewStatus, eligibleDocumentIds, retainEligibleSelections, verificationStatus, documentSyncStatus, reviewLoadAction, savedKycDisplay, submittedReviewName, msmeNameApplicable } from './existingVendorReconciliation.ts';
+import { approvalRouteLabel, reconciliationQueueStatus, inReconciliationQueue, FIELDS, REVIEW_FIELDS, normalize, displayValue, compareField, reconciliationReadiness, sourceValue, kycValue, valueComparison, fieldEvidence, reviewComparison, acknowledgedFieldCount, allFieldsAcknowledged, dataVerificationStatus, overallReviewStatus, eligibleDocumentIds, retainEligibleSelections, verificationStatus, documentSyncStatus, reviewLoadAction, savedKycDisplay, submittedReviewName, msmeNameApplicable } from './existingVendorReconciliation.ts';
 const base = () => ({ id: 'one', status: 'under_review', sap_master_snapshot: {}, current_sap_snapshot: {}, vendor_submitted_data: {}, kyc_api_results: {}, reconciliation_decisions: {} });
 describe('Existing Vendor Comparison', () => {
   test('read-only previews load saved details instead of refreshing SAP comparison', () => {
@@ -200,5 +200,34 @@ describe('Inline saved KYC name display', () => {
     const r = base(); r.vendor_submitted_data = { formFormat: 'vendor_registration_v1', organization: { legalName: 'Business' } }; r.kyc_api_results.gst = { verified: true, data: { legal_name: 'Business' } };
     expect(savedKycDisplay(r, 'legal_name').status).toBe('Pending'); expect(savedKycDisplay(r, 'legal_name').origin).toBe('Form-derived snapshot');
     expect(REVIEW_FIELDS.length).toBe(19);
+  });
+});
+
+
+describe('Reconciliation Queue route and progress', () => {
+  const reviewed = () => ({ ...base(), acknowledged_at: '2026-12-29T12:00:00Z', field_acknowledgements: Object.fromEntries(REVIEW_FIELDS.map(field => [field, { acknowledged_at: '2026-12-29T12:00:00Z' }])) });
+  test('approval route is separate from review progress for both routes', () => {
+    for (const [mode, label] of [['direct_reconciliation', 'Direct To Reconciliation'], ['standard_approval', 'Standard Approval']]) {
+      const r = { ...base(), approval_mode: mode };
+      expect(approvalRouteLabel(r)).toBe(label);
+      expect(reconciliationQueueStatus(r)).toBe('Pending Vendor Data');
+      expect(inReconciliationQueue(r)).toBe(true);
+    }
+  });
+  test('completed Vendor Data remains queued until DMS is confirmed', () => {
+    const r = reviewed();
+    expect(reconciliationQueueStatus(r)).toBe('Pending Vendor DMS Sync');
+    expect(inReconciliationQueue(r)).toBe(true);
+  });
+  test('both completed facts remove the record from queue but retain completed summary', () => {
+    const r = { ...reviewed(), dms_synced_at: '2026-12-29T13:00:00Z' };
+    expect(reconciliationQueueStatus(r)).toBe('Completed');
+    expect(inReconciliationQueue(r)).toBe(false);
+    expect(overallReviewStatus(r)).toBe('Completed');
+  });
+  test('DMS alone or partial field review never removes a pending record', () => {
+    const r = { ...base(), dms_synced_at: '2026-12-29T13:00:00Z', acknowledged_at: '2026-12-29T12:00:00Z' };
+    expect(reconciliationQueueStatus(r)).toBe('Pending Vendor Data');
+    expect(inReconciliationQueue(r)).toBe(true);
   });
 });

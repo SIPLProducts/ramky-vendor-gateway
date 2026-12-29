@@ -16,7 +16,7 @@ export interface FieldAcknowledgement {
   acknowledged_by: string; acknowledged_by_name: string; acknowledged_at: string; review_identity: string;
 }
 export interface Revalidation {
-  id: string; vendor_name?: string; sap_vendor_code?: string; bp_number?: string; status: string;
+  id: string; approval_mode?: 'direct_reconciliation' | 'standard_approval'; vendor_name?: string; sap_vendor_code?: string; bp_number?: string; status: string;
   updated_at?: string; acknowledged_at?: string | null; acknowledged_by?: string | null; acknowledgement_remark?: string | null; acknowledged_snapshot?: string | null; dms_synced_at?: string | null; verification_status?: string; overall_status?: string;
   field_acknowledgements?: Partial<Record<ReviewField, FieldAcknowledgement>>;
   reference_number?: string | null; buyer_company?: string | null; invited_by_name?: string | null;
@@ -207,4 +207,16 @@ export function documentSyncStatus(doc: { id: string; file_path: string; uploade
 /** Saved previews must never trigger the live SAP comparison action. */
 export function reviewLoadAction(readOnly: boolean): 'detail' | 'compare' {
   return readOnly ? 'detail' : 'compare';
+}
+
+/** Queue progress reflects saved review and DMS facts, not the invitation route. */
+export function approvalRouteLabel(record: Revalidation): string {
+  return record.approval_mode === 'standard_approval' ? 'Standard Approval' : record.approval_mode === 'direct_reconciliation' ? 'Direct To Reconciliation' : '—';
+}
+export function reconciliationQueueStatus(record: Revalidation): 'Pending Vendor Data' | 'Pending Vendor DMS Sync' | 'Completed' {
+  const status = overallReviewStatus(record);
+  return status === 'Completed' ? 'Completed' : status === 'Pending DMS' ? 'Pending Vendor DMS Sync' : 'Pending Vendor Data';
+}
+export function inReconciliationQueue(record: Revalidation): boolean {
+  return reconciliationQueueStatus(record) !== 'Completed';
 }

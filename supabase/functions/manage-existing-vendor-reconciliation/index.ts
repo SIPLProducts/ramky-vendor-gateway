@@ -40,7 +40,7 @@ Deno.serve(async (req) => {
 
     if (action === "list") {
       const { data: items, error } = await admin.from("existing_vendor_revalidations")
-        .select("id,invitation_id,tenant_id,buyer_user_id,created_by,sap_vendor_code,bp_number,vendor_name,existing_vendor_code,existing_vendor_name,company_code,reference_number,approval_mode,status,current_stage,submitted_at,reconciled_at,synced_to_sap_at,dms_synced_at,updated_at,vendor_submitted_data,current_sap_snapshot,sap_master_snapshot")
+        .select("id,invitation_id,tenant_id,buyer_user_id,created_by,sap_vendor_code,bp_number,vendor_name,existing_vendor_code,existing_vendor_name,company_code,reference_number,approval_mode,status,current_stage,submitted_at,reconciled_at,synced_to_sap_at,dms_synced_at,acknowledged_at,field_acknowledgements,updated_at,vendor_submitted_data,current_sap_snapshot,sap_master_snapshot")
         .in("status", queueStatuses).order("updated_at", { ascending: false }).range(0, 999);
       if (error) throw new Error(error.message);
       const visible = [];
@@ -78,6 +78,8 @@ Deno.serve(async (req) => {
           reconciled_at: item.reconciled_at,
           synced_to_sap_at: item.synced_to_sap_at,
           dms_synced_at: item.dms_synced_at,
+          acknowledged_at: item.acknowledged_at,
+          field_acknowledgements: item.field_acknowledgements,
           updated_at: item.updated_at,
           ...display,
         };
