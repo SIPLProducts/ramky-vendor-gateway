@@ -1,5 +1,5 @@
 import { assertEquals } from "https://deno.land/std@0.190.0/testing/asserts.ts";
-import { normalizedValue, unresolvedReconciliationFields } from "./existing-vendor-reconciliation.ts";
+import { normalizedValue, unresolvedReconciliationFields, sapComparisonChanged } from "./existing-vendor-reconciliation.ts";
 
 Deno.test("normalizes nested submitted KYC values", () => {
   assertEquals(normalizedValue({ gst: { gstin: " 19anzph7427e1zg " } }, "gstin"), "19ANZPH7427E1ZG");
@@ -23,4 +23,11 @@ Deno.test("differences require confirmed decisions and bank maker-checker", () =
   assertEquals(unresolvedReconciliationFields(base), ["account_number"]);
   assertEquals(unresolvedReconciliationFields({ ...base, reconciliation_decisions: { account_number: { decision: "accept_vendor", status: "pending_second_review" } } }), ["account_number"]);
   assertEquals(unresolvedReconciliationFields({ ...base, reconciliation_decisions: { account_number: { decision: "accept_vendor", status: "confirmed" } } }), []);
+});
+
+Deno.test("fresh comparison preserves decisions when reviewed SAP values are unchanged", () => {
+  assertEquals(sapComparisonChanged({ pan: "ABCDE1234F" }, { pan: "abcde1234f", email: "changed@example.test" }), false);
+});
+Deno.test("changed SAP comparison values require renewed decisions", () => {
+  assertEquals(sapComparisonChanged({ account_number: "123456" }, { account_number: "789012" }), true);
 });

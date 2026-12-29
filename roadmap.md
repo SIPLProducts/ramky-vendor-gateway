@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Display SAP email in Existing Vendor lookup, map supplied detail fields correctly and open a dedicated live-SAP comparison screen. Passed 60 focused tests, real Deno compilation and controlled signed-in comparison/email/error/visibility checks; preserved New Vendor and review safeguards. Deployed all nine shared-mapper functions to Lovable Cloud and documented frontend/functions-only rollout.
+- [ ] Verify live SAP comparison and email autofill in Quality/Production; awaits self-hosted access and reachable SAP services.
+
 - [x] Add saved Existing Vendor screen/API-entry visibility switch under Screen Config. Preserved server behavior/authorization and hidden permissions; passed 40 regression tests and controlled signed-in Chromium save/reload, desktop/mobile, direct-link/no-process-call, API list/export/edit, invitation/audit/role, permission and error-retry checks. Build OK; documented frontend-only rollout.
 - [ ] Verify a real administrator save and environment-specific Quality/Production rollout of the visibility setting; controlled browser saves used isolated responses and did not change live configuration. Awaiting authorized self-hosted access.
 

@@ -1,7 +1,7 @@
 import { existingVendorPauseResponse } from "../_shared/existing-vendor-availability.ts";
 import { requireAuthenticatedUser, authErrorResponse } from "../_shared/auth.ts";
 import { corsHeaders, json, adminClient, requireScreen, hasScreen, lookupSapVendorMaster, addExistingVendorEvent } from "../_shared/existing-vendor.ts";
-import { RECONCILIATION_FIELDS, unresolvedReconciliationFields } from "../_shared/existing-vendor-reconciliation.ts";
+import { RECONCILIATION_FIELDS, unresolvedReconciliationFields, sapComparisonChanged } from "../_shared/existing-vendor-reconciliation.ts";
 import { readInBatches } from "../_shared/batched-query.ts";
 import { existingQueueDisplay, mergeExistingComments } from "../_shared/existing-vendor-queue.ts";
 
@@ -85,14 +85,37 @@ Deno.serve(async (req) => {
       return json({ items: mergeExistingComments(approvals ?? [], events ?? [], profiles) });
     }
 
-    if (action === "detail") {
+    if (action === "detail" || action === "compare") {
+      let comparisonRecord = revalidation;
+      let sapWarning: string | undefined;
+      let decisionsReset = false;
+      if (action === "compare") {
+        const result = await lookupSapVendorMaster(admin, revalidation.tenant_id, revalidation.sap_vendor_code, true, "detail");
+        if (result.cached) throw new Error("Live SAP details are unavailable. Configure Existing Vendor Details and retry; cached data is not a fresh comparison.");
+        const editable = ["reconciliation_pending", "under_review"].includes(revalidation.status);
+        decisionsReset = editable && sapComparisonChanged(revalidation.current_sap_snapshot, result.record);
+        if (editable) {
+          const { data: updated, error: updateError } = await admin.from("existing_vendor_revalidations").update({
+            current_sap_snapshot: result.record,
+            ...(decisionsReset ? { reconciliation_decisions: {} } : {}),
+            updated_by: auth.userId,
+          }).eq("id", id).select("*").single();
+          if (updateError) throw new Error(updateError.message);
+          comparisonRecord = updated;
+          await addExistingVendorEvent(admin, id, "sap_snapshot_refreshed", auth.userId, { details: { source: "compare", decisions_reset: decisionsReset } });
+        } else {
+          // Closed/clarification records can be compared without changing historical decisions.
+          comparisonRecord = { ...revalidation, current_sap_snapshot: result.record };
+        }
+        sapWarning = decisionsReset ? "SAP comparison values changed. Previous decisions were cleared and must be reviewed again." : undefined;
+      }
       const [{ data: documents, error: documentsError }, { data: events, error: eventsError }] = await Promise.all([
         admin.from("existing_vendor_documents").select("*").eq("revalidation_id", id).order("uploaded_at", { ascending: false }),
         admin.from("existing_vendor_revalidation_events").select("*").eq("revalidation_id", id).order("created_at", { ascending: false }).limit(500),
       ]);
       if (documentsError) throw new Error(documentsError.message);
       if (eventsError) throw new Error(eventsError.message);
-      return json({ revalidation, documents: documents ?? [], events: events ?? [] });
+      return json({ revalidation: comparisonRecord, documents: documents ?? [], events: events ?? [], sapWarning, sapFetchedAt: action === "compare" ? new Date().toISOString() : undefined });
     }
 
     if (action === "refresh_sap") {

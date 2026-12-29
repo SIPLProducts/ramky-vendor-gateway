@@ -32,3 +32,8 @@ export function unresolvedReconciliationFields(revalidation: any): Reconciliatio
     return !decision || decision.status !== "confirmed" || !["accept_vendor", "retain_sap"].includes(decision.decision);
   });
 }
+
+// A fresh comparison never discards confirmed review decisions unless their SAP values changed.
+export function sapComparisonChanged(previous: any, current: any): boolean {
+  return RECONCILIATION_FIELDS.some(field => normalizedValue(previous, field) !== normalizedValue(current, field));
+}

@@ -155,3 +155,20 @@ Deno.test("proxy lookup fills only missing middleware settings from an active SA
     globalThis.fetch = originalFetch;
   }
 });
+
+Deno.test("summary email from SMTP_ADDR is available for invitation display", () => {
+  assertEquals(normalizeSapVendorRecord({ ...summaryRow, SMTP_ADDR: "vendor@example.test" }, "1017580").email, "vendor@example.test");
+});
+Deno.test("sample detail uses GSTIN and Udyam number, never MSME category as registration", () => {
+  const record = normalizeSapVendorRecord({ name1: "Narayan Hospital & Trauma Centre", bukrs: "1000", bpartner: "1061502", taxnumxl: "36AAUFN8390A1ZV", idnum2: "UDYAM-UP-63-0006235", msme: "SMA", smtp_addr: "vendor@example.test", accountholder: "N S INTERIOR", street: "Street", str_suppl1: "Line 2", city: "Rampur", postl_cod1: "244923", CLASSIFY: { MAT_GRP_VENDOR: [{ MATV: "BRICKS" }], LOCATION_VENDOR: [{ LOCV: "TELANGANA" }] } }, "1017580");
+  assertEquals(record.gstin, "36AAUFN8390A1ZV");
+  assertEquals(record.msme_number, "UDYAM-UP-63-0006235");
+  assertEquals(record.msme_category, "SMA");
+  assertEquals(record.sap_vendor_code, "1017580");
+  assertEquals(record.bp_number, "1061502");
+  assertEquals(record.account_holder_name, "N S INTERIOR");
+  assertEquals(record.address, "Street, Line 2");
+  assertEquals(record.material_group, "BRICKS");
+  assertEquals(record.location, "TELANGANA");
+  assertEquals(normalizeSapVendorRecord({ msme: "SMA" }).msme_number, null);
+});

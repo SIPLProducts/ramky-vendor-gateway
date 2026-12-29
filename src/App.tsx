@@ -93,6 +93,7 @@ const App = () => (
                 <Route path="/purchase/approval" element={<PurchaseApproval />} />
                 <Route path="/sap/sync" element={<SAPSync />} />
                 <Route path="/sap/existing-vendor-reconciliation" element={<ExistingVendorVisibilityBoundary><ExistingVendorReconciliation /></ExistingVendorVisibilityBoundary>} />
+                <Route path="/existing-vendor/reconciliation/:id" element={<ExistingVendorVisibilityBoundary><ExistingVendorReconciliation /></ExistingVendorVisibilityBoundary>} />
                 <Route path="/approvals/existing-vendor" element={<ExistingVendorVisibilityBoundary><ExistingVendorApprovals /></ExistingVendorVisibilityBoundary>} />
                 <Route path="/sap/api-settings" element={<SapApiSettings />} />
                 <Route path="/sap/api-settings/:configId" element={<SapApiConfigEdit />} />
