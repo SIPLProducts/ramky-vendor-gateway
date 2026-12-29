@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Hide Acknowledged On in field tables/saved previews and correct scoped action-colored button hover/focus while preserving saved dates, primary gradients and disabled Sync. Passed 27 existing review tests and controlled Chromium checks of hidden headers/cell alignment, saved preview, red Clear Selection, blue View, teal Download and white hover/focus text with unchanged selection cleanup. Fictional records only; build OK.
+
 - [x] Match Existing Vendor font to sidebar, move KYC provenance/comparison into concise info only, and separate field reviewer/date/remark columns in editable and saved reviews. Passed 27 existing review tests and controlled Chromium checks with fictional saved records, sidebar/font equality, hover/focus/click info, separate columns, pending dashes and read-only preview at 943/1280px; build OK.
 
 - [x] Tighten Existing Vendor review tables, add saved KYC Pending information and explain status-disabled acknowledgement without changing review access. Passed 27 existing review tests and controlled Chromium checks with fictional records at 943, 1280 and 1750px widths; build OK.

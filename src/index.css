@@ -960,7 +960,11 @@ textarea::placeholder {
     color: hsl(var(--existing-action-foreground)) !important;
   }
   .existing-vendor-compact button[data-existing-action=sync] { background: linear-gradient(110deg, hsl(var(--existing-action-blue)), hsl(var(--existing-action-teal))) !important; }
-  .existing-vendor-compact button:not([role]):not(:disabled):hover { filter: brightness(1.08); }
+  .existing-vendor-compact button[data-existing-action=clear]:not(:disabled) { --action-tone: var(--destructive); color: hsl(var(--action-tone)) !important; border-color: hsl(var(--action-tone) / .4); }
+  .existing-vendor-compact button:not([role]):not(:disabled):not(.existing-vendor-review-info):not([data-existing-action=acknowledge]):not([data-existing-action=sync]):is(:hover,:focus-visible) {
+    background: hsl(var(--action-tone)) !important; color: hsl(var(--existing-action-foreground)) !important; border-color: hsl(var(--action-tone)) !important; filter: none;
+  }
+  .existing-vendor-compact button:is([data-existing-action=acknowledge],[data-existing-action=sync]):not(:disabled):is(:hover,:focus-visible) { filter: brightness(1.08); }
   .existing-vendor-compact button:disabled { background: hsl(var(--muted)) !important; color: hsl(var(--muted-foreground)) !important; opacity: .6; box-shadow: none; }
   .existing-vendor-compact .existing-vendor-card-header {
     background: linear-gradient(115deg, hsl(var(--existing-action-blue)), hsl(var(--existing-action-teal)));
@@ -993,7 +997,7 @@ textarea::placeholder {
   .existing-vendor-review table { table-layout: fixed; width: 100%; }
   .existing-vendor-review table th, .existing-vendor-review table td { font-size: 11px; padding: 5px 6px; white-space: nowrap; letter-spacing: normal; vertical-align: middle; }
   .existing-vendor-review table [class*="rounded-full"] { font-size: 11px; white-space: nowrap; padding: 1px 7px; letter-spacing: normal; }
-  .existing-vendor-comparison-table { min-width: 1320px; }
+  .existing-vendor-comparison-table { min-width: 1180px; }
   .existing-vendor-comparison-table :is(th,td):nth-child(1) { width: 9%; }
   .existing-vendor-comparison-table :is(th,td):nth-child(2) { width: 13%; }
   .existing-vendor-comparison-table :is(th,td):nth-child(3) { width: 14%; }
@@ -1001,16 +1005,14 @@ textarea::placeholder {
   .existing-vendor-comparison-table :is(th,td):nth-child(5) { width: 13%; }
   .existing-vendor-comparison-table :is(th,td):nth-child(6) { width: 10%; }
   .existing-vendor-comparison-table :is(th,td):nth-child(7) { width: 10%; }
-  .existing-vendor-comparison-table :is(th,td):nth-child(8) { width: 10%; }
-  .existing-vendor-comparison-table :is(th,td):nth-child(9) { width: 13%; }
-  .existing-vendor-additional-table { min-width: 1180px; }
+  .existing-vendor-comparison-table :is(th,td):nth-child(8) { width: 23%; }
+  .existing-vendor-additional-table { min-width: 1040px; }
   .existing-vendor-additional-table :is(th,td):nth-child(1) { width: 12%; }
   .existing-vendor-additional-table :is(th,td):nth-child(2), .existing-vendor-additional-table :is(th,td):nth-child(3) { width: 17%; }
   .existing-vendor-additional-table :is(th,td):nth-child(4) { width: 9%; }
   .existing-vendor-additional-table :is(th,td):nth-child(5) { width: 11%; }
   .existing-vendor-additional-table :is(th,td):nth-child(6) { width: 10%; }
-  .existing-vendor-additional-table :is(th,td):nth-child(7) { width: 11%; }
-  .existing-vendor-additional-table :is(th,td):nth-child(8) { width: 13%; }
+  .existing-vendor-additional-table :is(th,td):nth-child(7) { width: 24%; }
   .existing-vendor-review-value { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
   .existing-vendor-review-value:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 1px; }
   .existing-vendor-kyc-cell { display: grid; gap: 3px; min-width: 0; }
