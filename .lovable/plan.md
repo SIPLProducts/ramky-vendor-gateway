@@ -45,7 +45,9 @@ Read submitted PAN Holder Name from the saved registration and the saved holder-
 
 - Add **MSME Entity Name** as a separate display row, reading the saved submitted enterprise name and the saved MSME evidence independently.
 - **Account Holder Name** already appears in Contact, Address & Classification. Move its existing row into the main comparison table and add its saved bank evidence there; do not duplicate it or change its existing acknowledgement identity.
-- For reference 20261216003, the submitted MSME Entity Name is **Sri Krishna Harsha Hydraulics**, but MSME verification was skipped. Show **Not Applicable — MSME not registered**, not Verified merely because a name was saved.
+- When the saved submitted registration says **MSME Yes**, show MSME Entity Name and its saved evidence independently. Missing names show a dash rather than borrowing Legal Name.
+- When it says **MSME No**, show **—** for the submitted MSME Entity Name and its KYC name, with **MSME: No** as a neutral label. Do not display stale saved enterprise names or a Verified/Matched badge for this inapplicable name. Preserve an actual saved SAP value in Current SAP if one exists, without claiming an applicable comparison.
+- For reference 20261216003, MSME registration is No, so the MSME Entity Name display follows that rule even though a historical enterprise name is saved. This only changes display, not stored data or existing MSME Number acknowledgement rules.
 - The submitted Account Holder Name is **SRI KRISHNA HARSHA HYDRAULICS**. The saved bank evidence contains this name only in its request input, not its response data. Show **No saved bank-returned holder name** rather than calling that input a returned or verified name.
 - Show an actual SAP name only when the saved SAP response contains that distinct field. Missing SAP names stay a dash; never borrow Legal Name.
 - PAN Holder Name and MSME Entity Name are added display rows only. The Account Holder Name row retains its existing acknowledgement requirement. Total required acknowledgements stays nineteen.
@@ -86,10 +88,34 @@ The "Saved KYC Evidence" popup is removed.
 - Contact, Address & Classification rows keep no inferred KYC value. Account Holder Name moves to the main table with its existing acknowledgement intact.
 - Acknowledged rows keep their light green background.
 
+### 5. Action-specific colors and rich gradient headers
+
+Limit the visual changes to Existing Vendor Reconciliation, its comparison/saved-preview screens, and All Existing Vendor. Keep the compact layout and existing labels, tooltips and navigation behavior.
+
+Replace the blanket blue-to-green treatment on every button with colors that communicate the action:
+
+| Action | Treatment |
+| --- | --- |
+| View / Preview | Blue |
+| Compare | Indigo |
+| Comments | Teal |
+| Acknowledge | Green / emerald gradient |
+| DMS Sync | Blue-to-teal gradient |
+| Download | Teal |
+| Refresh, Back, pagination | Quiet neutral/outlined, with a clear active-page accent |
+| Destructive actions, if shown | Red, not a success gradient |
+| Disabled actions | Muted neutral, visibly disabled; never look completed |
+
+Use subtle tinted backgrounds with colored icons for utility actions, and stronger gradients for primary review/send actions. Preserve named tooltips and keyboard focus; color never replaces the action name or status text.
+
+Give table-containing card headers a compact deep-blue-to-teal gradient with readable white titles/counts. Use a coordinated pale blue-to-teal treatment on table column headers, retaining dark readable text. Keep table rows white, with the existing light-green acknowledged rows distinct from the header colors. Do not increase spacing or introduce unnecessary scrolling.
+
 ## Technical details
 
 - `src/lib/existingVendorReconciliation.ts` — `kycValue` gains a per-field source map (GST for Legal Name, Trade Name and GSTIN; PAN for PAN; MSME for MSME Number; Bank for account fields) and returns the source label alongside the value. A separate display helper exposes submitted and returned PAN Holder Name without extending the nineteen-field acknowledgement set.
 - `src/pages/ExistingVendorReconciliation.tsx` — the KYC cell renders value, source tag and badge; the evidence dialog and its trigger are removed.
+- `src/pages/AllExistingVendors.tsx`, `src/components/existing-vendor/CompactActionButton.tsx`, and the scoped Existing Vendor section in `src/index.css` — explicit action color variants and header styles instead of the blanket button gradient. Leave the portal-wide button styles unchanged.
+- Use a separate display-only MSME applicability helper from saved registration state; do not modify submission, authorization or acknowledgement/completion rules.
 - No database migration, no edge function change, no permission or storage change. Saved data is untouched; only which saved value is displayed changes.
 
 ## Checks
@@ -97,6 +123,8 @@ The "Saved KYC Evidence" popup is removed.
 - Unit tests assert Legal Name reads the GST business name rather than the PAN holder name, Trade Name reads the GST trade name, and PAN / GSTIN / MSME / bank fields still read their own sources.
 - Check the separate PAN Holder Name row shows submitted and PAN-returned names independently, handles absent SAP holder names honestly, and leaves acknowledgement requirements unchanged.
 - Check MSME Entity Name with registered, skipped and missing evidence cases; bank holder name with response data, input-only and missing data cases; moving Account Holder Name preserves its acknowledgement and does not duplicate the row.
+- Add a focused test: MSME Yes displays the saved enterprise name; MSME No suppresses the saved name and shows a dash/MSME No, even when a stale name is stored. Neither case fabricates KYC verification.
 - Existing review-rule tests still pass: nineteen-field gate, remark requirement, clarification lock, DMS gating.
 - Browser check on the comparison screen: KYC column shows value plus source tag for every row, no popup trigger remains, acknowledged rows still turn light green, and the Acknowledge button behaves the same.
+- Browser checks cover distinct action colors, readable gradient card/table headers, tooltip/focus and disabled states, compact desktop/mobile layouts, and unchanged styling outside these Existing Vendor screens.
 - Final build check.
