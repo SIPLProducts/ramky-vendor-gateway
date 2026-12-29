@@ -12,13 +12,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { FIELDS, ADDITIONAL_FIELDS, REVIEW_FIELDS, LABELS, displayValue, sourceValue, savedKycDisplay, submittedReviewName, msmeNameApplicable, valueComparison, reconciliationReadiness, fieldEvidence, reviewComparison, fieldAcknowledgement, acknowledgedFieldCount, allFieldsAcknowledged, dataVerificationStatus, overallReviewStatus, eligibleDocumentIds, retainEligibleSelections, documentSyncStatus, reviewLoadAction, type CoreField, type ReviewField, type Revalidation } from '@/lib/existingVendorReconciliation';
 import { ApiLoader } from '@/components/common/ApiLoader';
 import { formatDateTime } from '@/lib/dateFormat';
-import { ArrowLeft, Eye, MessageSquare, GitCompareArrows, RefreshCw, Search, Download } from 'lucide-react';
+import { ArrowLeft, Eye, MessageSquare, GitCompareArrows, RefreshCw, Search, Download, Info } from 'lucide-react';
 import { ExistingVendorCommentsDialog } from '@/components/existing-vendor/ExistingVendorCommentsDialog';
 import { VendorReviewDialog } from '@/components/vendor/VendorReviewDialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { ImagePreview } from '@/components/vendor/ImagePreview';
 import { PdfPreview } from '@/components/vendor/PdfPreview';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { CompactActionButton, CompactName } from '@/components/existing-vendor/CompactActionButton';
 
 type Document = { id: string; document_type: string; file_path: string; file_name?: string; mime_type?: string; uploaded_at?: string; is_current?: boolean };
@@ -138,7 +139,7 @@ export function ExistingVendorReviewWorkbench({ id, readOnly = false }: { id: st
     if (!fieldToAcknowledge || !fieldRemark.trim()) return;
     run('acknowledge_field', { field: fieldToAcknowledge, remark: fieldRemark.trim(), expectedUpdatedAt: r.updated_at });
   };
-  return <section aria-label="Vendor Reconciliation Detail" className="space-y-3">
+  return <section aria-label="Vendor Reconciliation Detail" className="existing-vendor-review space-y-3">
     <Card className="border-primary/20"><CardContent className="p-3 space-y-2">
       <div className="flex flex-wrap justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-primary">{readOnly ? 'Existing Vendor · Saved Review Preview' : 'Existing Vendor · SAP & KYC Comparison'}</p><h1 className="text-2xl font-semibold mt-2">{r.vendor_name || 'Vendor Review'}</h1></div><Badge variant="outline" className="self-start">{statusLabel(r.status)}</Badge></div>
       <div className="flex flex-wrap gap-x-8 gap-y-2 text-sm"><span>SAP Vendor Code: <strong>{r.sap_vendor_code || '—'}</strong></span><span>BP Number: <strong>{r.bp_number || '—'}</strong></span><span>Reference: <strong>{r.reference_number || '—'}</strong></span>{!readOnly && <span>Live SAP fetched: <strong>{query.data.sapFetchedAt ? formatDateTime(query.data.sapFetchedAt) : '—'}</strong></span>}</div>
@@ -155,12 +156,12 @@ export function ExistingVendorReviewWorkbench({ id, readOnly = false }: { id: st
     <Button variant="outline" disabled={busy} onClick={() => void query.refetch()}>{readOnly ? 'Refresh Saved Review' : 'Refresh Comparison'}</Button>
     <Card><CardHeader className="existing-vendor-card-header"><CardTitle>Field Comparison</CardTitle><p className="text-sm text-muted-foreground">{readOnly ? 'Saved comparison results and reviewer acknowledgements. Bank values are masked.' : 'Acknowledge every field. Matched rows save an automatic reviewer remark; Different or Missing Data rows require your remark. Bank values are masked.'}</p></CardHeader><CardContent>
       <p className="mb-2 text-muted-foreground">Comparison: Current SAP versus Vendor Submitted. Saved KYC Details shows stored evidence, not a fresh check.</p>
-      <div className="overflow-x-auto"><Table><TableHeader><TableRow>{['Field', 'Current SAP', 'Vendor Submitted Details', 'Comparison', 'Saved KYC Details', 'Acknowledgement'].map(h => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader><TableBody>{[...FIELDS, 'account_holder_name' as const].map(field => {
+      <div className="overflow-x-auto"><Table className="existing-vendor-comparison-table"><TableHeader><TableRow>{['Field', 'Current SAP', 'Vendor Submitted Details', 'Comparison', 'Saved KYC Details', 'Acknowledgement'].map(h => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader><TableBody>{[...FIELDS, 'account_holder_name' as const].map(field => {
         const row = field === 'account_holder_name' ? { comparison: reviewComparison(r, field), vendorChanged: reviewComparison(r, field) === 'Different', sapChanged: false } : fieldEvidence(r, field);
         return <TableRow key={field} className={fieldAcknowledgement(r, field) ? 'existing-vendor-acknowledged-row' : row.comparison === 'Different' ? 'bg-destructive/5' : 'bg-muted/30'}>
-          <TableCell className="font-medium">{LABELS[field]}</TableCell>
-          <TableCell className="max-w-xs whitespace-normal break-words">{displayValue(field, sourceValue(r.current_sap_snapshot, field))}</TableCell>
-          <TableCell className="max-w-xs whitespace-normal break-words"><span className={row.vendorChanged ? 'font-semibold text-destructive' : ''}>{displayValue(field, sourceValue(r.vendor_submitted_data, field))}</span></TableCell>
+          <TableCell className="font-medium"><ReviewValue value={LABELS[field]} /></TableCell>
+          <TableCell className="existing-vendor-value-cell"><ReviewValue value={displayValue(field, sourceValue(r.current_sap_snapshot, field))} /></TableCell>
+          <TableCell className="existing-vendor-value-cell"><span className={row.vendorChanged ? 'font-semibold text-destructive' : ''}><ReviewValue value={displayValue(field, sourceValue(r.vendor_submitted_data, field))} /></span></TableCell>
           <TableCell><Badge variant={row.comparison === 'Matched' ? 'default' : row.comparison === 'Different' ? 'destructive' : 'secondary'}>{readOnly && !hasSavedComparison ? 'Not Compared' : row.comparison}</Badge>{row.sapChanged && <p className="mt-2 text-xs text-muted-foreground">SAP changed since invitation</p>}</TableCell>
           <TableCell><SavedKycCell record={r} field={field} /></TableCell>
           <TableCell><FieldAcknowledgement record={r} field={field} busy={busy} editable={!readOnly && readiness.editable} readOnly={readOnly} onAcknowledge={beginFieldAcknowledgement} /></TableCell>
@@ -170,15 +171,16 @@ export function ExistingVendorReviewWorkbench({ id, readOnly = false }: { id: st
         const submitted = submittedReviewName(r, field);
         const sap = r.current_sap_snapshot?.[field];
         return <TableRow key={field}>
-          <TableCell className="font-medium">{field === 'pan_holder_name' ? 'PAN Holder Name' : 'MSME Entity Name'}</TableCell>
-          <TableCell>{displayValue('legal_name', sap)}</TableCell>
-          <TableCell>{displayValue('legal_name', submitted)}{!applicable && <p className="text-muted-foreground">MSME: No</p>}</TableCell>
+          <TableCell className="font-medium"><ReviewValue value={field === 'pan_holder_name' ? 'PAN Holder Name' : 'MSME Entity Name'} /></TableCell>
+          <TableCell><ReviewValue value={displayValue('legal_name', sap)} /></TableCell>
+          <TableCell><ReviewValue value={displayValue('legal_name', submitted)} />{!applicable && <p className="text-muted-foreground">MSME: No</p>}</TableCell>
           <TableCell><Badge variant="secondary">{!applicable ? 'Not Applicable' : !hasSavedComparison ? 'Not Compared' : valueComparison(sap, submitted)}</Badge></TableCell>
           <TableCell><SavedKycCell record={r} field={field} /></TableCell>
           <TableCell><span className="text-muted-foreground">Display only</span></TableCell>
         </TableRow>;
       })}</TableBody></Table></div>
     </CardContent></Card>
+    {!readOnly && !readiness.editable && <p role="status" className="existing-vendor-review-notice">{r.status === 'clarification_pending' ? 'Acknowledgement is unavailable while vendor clarification is pending. Review can resume when the record returns to Reconciliation Pending or Under Review.' : `Acknowledgement is unavailable in ${statusLabel(r.status)} status. Review is available in Reconciliation Pending or Under Review.`}</p>}
     <SapAdditionalDetails record={r} busy={busy} editable={!readOnly && readiness.editable} readOnly={readOnly} onAcknowledge={beginFieldAcknowledgement} />
     <Dialog open={!!fieldToAcknowledge} onOpenChange={open => { if (!open && !busy) { setFieldToAcknowledge(null); setFieldRemark(''); } }}><DialogContent className="existing-vendor-compact"><DialogHeader><DialogTitle>Acknowledge {fieldToAcknowledge ? LABELS[fieldToAcknowledge] : 'Field'}</DialogTitle><DialogDescription>{fieldToAcknowledge ? reviewComparison(r, fieldToAcknowledge) : 'Different or Missing Data'} requires a review remark. This records your review only; it does not change SAP or KYC.</DialogDescription></DialogHeader><div className="space-y-3"><label className="block space-y-2"><span>Remark (Required)</span><Textarea value={fieldRemark} onChange={event => setFieldRemark(event.target.value)} maxLength={4000} disabled={busy} placeholder="Enter your review remark" /></label><p className="text-xs text-muted-foreground">Do not include full bank account or IFSC values in remarks.</p><Button data-existing-action="acknowledge" disabled={busy || !fieldRemark.trim()} onClick={submitFieldAcknowledgement}>Acknowledge</Button></div></DialogContent></Dialog>
     <Card><CardHeader className="existing-vendor-card-header"><CardTitle>Acknowledgement</CardTitle></CardHeader><CardContent className="space-y-3">
@@ -201,20 +203,42 @@ export function ExistingVendorReviewWorkbench({ id, readOnly = false }: { id: st
 function SavedKycCell({ record, field }: { record: Revalidation; field: CoreField | 'account_holder_name' | 'pan_holder_name' | 'msme_entity_name' }) {
   const evidence = savedKycDisplay(record, field);
   const displayField = field === 'account_number' || field === 'ifsc_code' ? field : 'legal_name';
-  return <div className="space-y-1 max-w-xs break-words"><p className="font-medium">{displayValue(displayField, evidence.value)}</p><p className="text-xs text-muted-foreground">{evidence.source} · {evidence.origin}</p><Badge variant={evidence.status === 'Verified' ? 'default' : 'secondary'}>{evidence.status}</Badge>{evidence.value && <p className="text-xs">Against submitted: {evidence.comparison}</p>}{field === 'account_holder_name' && !evidence.value && <p className="text-xs text-muted-foreground">No saved bank-returned holder name</p>}</div>;
+  const explanation = evidence.origin === 'Form-derived snapshot'
+    ? 'Pending: this value was saved from the vendor registration form, not an independently stored provider response. Against submitted: Matched only means the saved value agrees with the submitted value; it does not confirm KYC verification.'
+    : evidence.status === 'Verified'
+      ? 'Verified refers to the saved KYC evidence, not a fresh check. Against submitted compares this saved value with the vendor submission. SAP comparison and reviewer acknowledgement are separate.'
+      : evidence.status === 'Not Applicable'
+        ? 'This check is not applicable or was skipped. It does not represent successful KYC verification.'
+        : 'Pending: the saved evidence does not confirm verification for this value. A matching submitted value alone does not mean KYC is verified.';
+  return <div className="existing-vendor-kyc-cell">
+    <ReviewValue value={displayValue(displayField, evidence.value)} />
+    <div className="existing-vendor-kyc-meta"><span title={`${evidence.source} · ${evidence.origin}`}>{evidence.source} · {evidence.origin}</span><ReviewInfo label={`KYC information for ${field === 'pan_holder_name' ? 'PAN Holder Name' : field === 'msme_entity_name' ? 'MSME Entity Name' : LABELS[field]}`} text={explanation} /></div>
+    <div className="existing-vendor-kyc-result"><Badge variant={evidence.status === 'Verified' ? 'default' : 'secondary'}>{evidence.status}</Badge>{evidence.value && <span>Against submitted: {evidence.comparison}</span>}</div>
+    {field === 'account_holder_name' && !evidence.value && <ReviewValue value="No saved bank-returned holder name" />}
+  </div>;
+}
+
+function ReviewValue({ value }: { value: string }) {
+  return <Tooltip delayDuration={100}><TooltipTrigger asChild><span tabIndex={0} className="existing-vendor-review-value">{value}</span></TooltipTrigger><TooltipContent side="top" className="existing-vendor-action-tooltip max-w-[min(32rem,calc(100vw-24px))] text-xs break-words">{value}</TooltipContent></Tooltip>;
+}
+
+function ReviewInfo({ label, text }: { label: string; text: string }) {
+  const [open, setOpen] = useState(false);
+  return <Tooltip open={open} onOpenChange={setOpen} delayDuration={0}><TooltipTrigger asChild><button type="button" aria-label={label} className="existing-vendor-review-info" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onClick={() => setOpen(value => !value)}><Info aria-hidden="true" size={13} /></button></TooltipTrigger><TooltipContent side="top" collisionPadding={8} className="existing-vendor-action-tooltip max-w-[min(20rem,calc(100vw-24px))] text-xs leading-relaxed">{text}</TooltipContent></Tooltip>;
+
 }
 
 function FieldAcknowledgement({ record, field, busy, editable, readOnly = false, onAcknowledge }: { record: Revalidation; field: ReviewField; busy: boolean; editable: boolean; readOnly?: boolean; onAcknowledge: (field: ReviewField) => void }) {
   const acknowledgement = fieldAcknowledgement(record, field);
   if (acknowledgement) return <div className="max-w-xs space-y-1 text-xs"><Badge>Acknowledged</Badge><p className="font-medium">{acknowledgement.acknowledged_by_name || 'Authorized reviewer'}</p><p className="text-muted-foreground">{formatDateTime(acknowledgement.acknowledged_at)}</p><p className="whitespace-pre-wrap break-words">Remark: {acknowledgement.remark}</p></div>;
   if (readOnly) return <Badge variant="secondary">Pending</Badge>;
-  return <Button data-existing-action="acknowledge" size="sm" variant="outline" disabled={busy || !editable} aria-label={`Acknowledge ${LABELS[field]}`} onClick={() => onAcknowledge(field)}>Acknowledge</Button>;
+  return <div className="existing-vendor-ack-action"><Button data-existing-action="acknowledge" size="sm" variant="outline" disabled={busy || !editable} aria-label={`Acknowledge ${LABELS[field]}`} onClick={() => onAcknowledge(field)}>Acknowledge</Button>{!editable && <ReviewInfo label={`Why Acknowledge ${LABELS[field]} is unavailable`} text={record.status === 'clarification_pending' ? 'Vendor clarification is pending. Acknowledgement becomes available when the record returns to Reconciliation Pending or Under Review.' : `This record is in ${statusLabel(record.status)} status. Acknowledgement is available only in Reconciliation Pending or Under Review.`} />}</div>;
 }
 
 function SapAdditionalDetails({ record, busy, editable, readOnly = false, onAcknowledge }: { record: Revalidation; busy: boolean; editable: boolean; readOnly?: boolean; onAcknowledge: (field: ReviewField) => void }) {
-  return <Card><CardHeader className="existing-vendor-card-header"><CardTitle>Contact, Address & Classification</CardTitle><p className="text-sm text-muted-foreground">{readOnly ? 'Saved contact, address and classification review.' : 'Acknowledge every additional field. Account Holder Name is in Field Comparison. No KYC result is inferred for these rows.'}</p></CardHeader><CardContent><div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Field</TableHead><TableHead>Current SAP</TableHead><TableHead>Vendor Submitted Details</TableHead><TableHead>Result</TableHead><TableHead>Acknowledgement</TableHead></TableRow></TableHeader><TableBody>{ADDITIONAL_FIELDS.filter(field => field !== 'account_holder_name').map(field => {
+  return <Card><CardHeader className="existing-vendor-card-header"><CardTitle>Contact, Address & Classification</CardTitle><p className="text-sm text-muted-foreground">{readOnly ? 'Saved contact, address and classification review.' : 'Acknowledge every additional field. Account Holder Name is in Field Comparison. No KYC result is inferred for these rows.'}</p></CardHeader><CardContent><div className="overflow-x-auto"><Table className="existing-vendor-additional-table"><TableHeader><TableRow><TableHead>Field</TableHead><TableHead>Current SAP</TableHead><TableHead>Vendor Submitted Details</TableHead><TableHead>Result</TableHead><TableHead>Acknowledgement</TableHead></TableRow></TableHeader><TableBody>{ADDITIONAL_FIELDS.filter(field => field !== 'account_holder_name').map(field => {
     const comparison = reviewComparison(record, field);
-    return <TableRow key={field} className={fieldAcknowledgement(record, field) ? 'existing-vendor-acknowledged-row' : comparison === 'Different' ? 'bg-destructive/5' : 'bg-muted/30'}><TableCell className="font-medium">{LABELS[field]}</TableCell><TableCell className="max-w-sm whitespace-normal break-words">{displayValue(field, sourceValue(record.current_sap_snapshot, field))}</TableCell><TableCell className="max-w-sm whitespace-normal break-words">{displayValue(field, sourceValue(record.vendor_submitted_data, field))}</TableCell><TableCell><Badge variant={comparison === 'Matched' ? 'default' : comparison === 'Different' ? 'destructive' : 'secondary'}>{readOnly && !Object.keys(record.current_sap_snapshot || {}).length ? 'Not Compared' : comparison}</Badge></TableCell><TableCell><FieldAcknowledgement record={record} field={field} busy={busy} editable={editable} readOnly={readOnly} onAcknowledge={onAcknowledge} /></TableCell></TableRow>;
+    return <TableRow key={field} className={fieldAcknowledgement(record, field) ? 'existing-vendor-acknowledged-row' : comparison === 'Different' ? 'bg-destructive/5' : 'bg-muted/30'}><TableCell className="font-medium"><ReviewValue value={LABELS[field]} /></TableCell><TableCell className="existing-vendor-value-cell"><ReviewValue value={displayValue(field, sourceValue(record.current_sap_snapshot, field))} /></TableCell><TableCell className="existing-vendor-value-cell"><ReviewValue value={displayValue(field, sourceValue(record.vendor_submitted_data, field))} /></TableCell><TableCell><Badge variant={comparison === 'Matched' ? 'default' : comparison === 'Different' ? 'destructive' : 'secondary'}>{readOnly && !Object.keys(record.current_sap_snapshot || {}).length ? 'Not Compared' : comparison}</Badge></TableCell><TableCell><FieldAcknowledgement record={record} field={field} busy={busy} editable={editable} readOnly={readOnly} onAcknowledge={onAcknowledge} /></TableCell></TableRow>;
   })}</TableBody></Table></div></CardContent></Card>;
 }
 
@@ -253,7 +277,7 @@ function VendorDms({ documents, events, syncedAt, refreshing, readOnly = false }
     {error && <p role="alert" className="text-destructive">{error}</p>}
     {!documents.length ? <p>No Documents Available.</p> : <PaginatedRecords items={documents}>{page => <div className="overflow-x-auto"><Table><TableHeader><TableRow>{[...(!readOnly ? ['Select'] : []), 'Document Type', 'File Name', 'Uploaded', 'Version', 'DMS Status', 'Actions'].map(label => <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader><TableBody>{page.map(doc => <TableRow key={doc.id}>
       {!readOnly && <TableCell><input type="checkbox" aria-label={`Select ${doc.file_name || doc.id}`} checked={selectedIds.includes(doc.id)} disabled={doc.is_current !== true || refreshing} onChange={e => setSelected(previous => e.target.checked ? [...new Set([...previous, doc.id])] : previous.filter(id => id !== doc.id))} /></TableCell>}
-      <TableCell>{humanize(doc.document_type)}</TableCell><TableCell className="max-w-sm whitespace-normal break-words">{doc.file_name || 'Unnamed Document'}</TableCell><TableCell>{doc.uploaded_at && !Number.isNaN(Date.parse(doc.uploaded_at)) ? formatDateTime(doc.uploaded_at) : '—'}</TableCell><TableCell><Badge variant="outline">{doc.is_current === true ? 'Current' : doc.is_current === false ? 'Previous' : 'Unconfirmed'}</Badge></TableCell>
+      <TableCell>{humanize(doc.document_type)}</TableCell><TableCell className="existing-vendor-value-cell">{doc.file_name || 'Unnamed Document'}</TableCell><TableCell>{doc.uploaded_at && !Number.isNaN(Date.parse(doc.uploaded_at)) ? formatDateTime(doc.uploaded_at) : '—'}</TableCell><TableCell><Badge variant="outline">{doc.is_current === true ? 'Current' : doc.is_current === false ? 'Previous' : 'Unconfirmed'}</Badge></TableCell>
       <TableCell><Badge variant="outline">{documentSyncStatus(doc, events)}</Badge></TableCell>
       <TableCell><div className="flex gap-2"><CompactActionButton label="View" disabled={busy} aria-label={`View ${doc.file_name || doc.id}`} onClick={() => void view(doc)}><Eye className="h-4 w-4" /></CompactActionButton><CompactActionButton label="Download" disabled={busy} aria-label={`Download ${doc.file_name || doc.id}`} onClick={() => void download(doc)}><Download className="h-4 w-4" /></CompactActionButton></div></TableCell>
     </TableRow>)}</TableBody></Table></div>}</PaginatedRecords>}
