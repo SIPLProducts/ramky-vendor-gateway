@@ -96,8 +96,8 @@ export default function Auth() {
 
 
       {/* Right Panel — Auth Form */}
-      <div className="login-panel relative w-full md:w-[42%] lg:w-[40%] flex flex-col justify-center p-6 md:p-12">
-        <div className="w-full max-w-md mx-auto">
+      <div className="login-panel relative w-full md:w-[42%] lg:w-[40%] flex flex-col justify-center p-3">
+        <div className="login-circle-content w-full mx-auto">
 
 
 
