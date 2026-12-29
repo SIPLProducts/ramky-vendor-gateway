@@ -32,3 +32,5 @@
 - Authorize existing-vendor on-behalf drafts by recorded creator plus current company/process access; never claim a vendor session or overwrite vendor_user_id with the buyer, and auto-complete only that submitting buyer’s Buyer stage.
 
 - Allocate Existing Vendor references from a separate first-submission sequence and keep acknowledgement separate from KYC, reconciliation and SAP/DMS state; identifiers and reviewer receipts must never change New Vendor numbering or grant update authority.
+
+- Gate Existing Vendor completion on all nineteen field acknowledgements plus overall review and confirmed DMS; keep field receipts, KYC, SAP reconciliation and document sync as separate facts.

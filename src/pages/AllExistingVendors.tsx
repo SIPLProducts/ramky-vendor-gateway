@@ -22,7 +22,7 @@ export default function AllExistingVendors() {
   const [viewRecord, setViewRecord] = useState<Revalidation | null>(null);
   const search = params.get('search') || '';
   const verification = ['Verified', 'Pending'].includes(params.get('verification') || '') ? params.get('verification')! : '';
-  const acknowledgement = ['Acknowledged', 'Pending'].includes(params.get('acknowledgement') || '') ? params.get('acknowledgement')! : '';
+  const overall = ['Pending Review', 'Pending DMS', 'Completed'].includes(params.get('overall') || '') ? params.get('overall')! : '';
   const dms = ['Synced', 'Pending'].includes(params.get('dms') || '') ? params.get('dms')! : '';
   const pageSize = [10, 20, 30, 50].includes(Number(params.get('size'))) ? Number(params.get('size')) : 10;
   const requestedPage = Number(params.get('page'));
@@ -31,17 +31,17 @@ export default function AllExistingVendors() {
     const next = new URLSearchParams(previous); value ? next.set(key, value) : next.delete(key);
     if (key !== 'page') next.delete('page'); return next;
   });
-  const query = useQuery({ queryKey: ['all-existing-vendors', search, verification, acknowledgement, dms, page, pageSize], enabled: !permissions.loading && permissions.can('existing_vendors'), queryFn: async () => {
+  const query = useQuery({ queryKey: ['all-existing-vendors', search, verification, overall, dms, page, pageSize], enabled: !permissions.loading && permissions.can('existing_vendors'), queryFn: async () => {
     const start = (page - 1) * pageSize;
     let rows: any[] = []; let total = 0;
     // Advance by returned rows, not requested size: a lower Data API cap must not hide records.
     do {
-      let request = supabase.from('existing_vendor_review_summary').select('id,tenant_id,sap_vendor_code,bp_number,vendor_name,existing_vendor_code,existing_vendor_name,reference_number,status,created_at,updated_at,submitted_at,verification_status,acknowledgement_status,acknowledged_at,acknowledged_by,acknowledgement_remark,dms_status,buyer_company', { count: 'exact' })
+      let request = supabase.from('existing_vendor_review_summary').select('id,tenant_id,sap_vendor_code,bp_number,vendor_name,existing_vendor_code,existing_vendor_name,reference_number,status,created_at,updated_at,submitted_at,verification_status,acknowledged_at,acknowledged_by,acknowledgement_remark,dms_status,overall_status,buyer_company', { count: 'exact' })
         .order('created_at', { ascending: false }).order('id', { ascending: false }).range(start + rows.length, start + pageSize - 1);
       const safe = search.trim().replace(/[^\p{L}\p{N}\s_-]/gu, '').slice(0, 100).replace(/[_%]/g, '');
       if (safe) request = request.or(`reference_number.ilike.%${safe}%,vendor_name.ilike.%${safe}%,sap_vendor_code.ilike.%${safe}%`);
       if (verification) request = request.eq('verification_status', verification);
-      if (acknowledgement) request = request.eq('acknowledgement_status', acknowledgement);
+      if (overall) request = request.eq('overall_status', overall);
       if (dms) request = request.eq('dms_status', dms);
       const { data, error, count } = await request;
       if (error) throw error;
@@ -57,19 +57,19 @@ export default function AllExistingVendors() {
   if (permissions.loading) return <ApiLoader label="Loading screen access…" />;
   if (!permissions.can('existing_vendors')) return <main className="p-6"><p role="alert">You do not have access to All Existing Vendor.</p></main>;
   return <main className="space-y-6 p-6">
-    <header><h1 className="text-2xl font-semibold">All Existing Vendor</h1><p className="text-muted-foreground">Existing Vendor records you can access, with separate verification, acknowledgement and DMS statuses.</p></header>
+    <header><h1 className="text-2xl font-semibold">All Existing Vendor</h1><p className="text-muted-foreground">Vendor Data, DMS and overall completion statuses for Existing Vendor records you can access.</p></header>
     <Card><CardHeader><CardTitle>Existing Vendors</CardTitle></CardHeader><CardContent className="space-y-4">
       <div className="grid gap-4 md:grid-cols-4">
         <label className="space-y-2"><span className="text-sm">Search Existing Vendors</span><Input value={search} onChange={e => change('search', e.target.value)} placeholder="Reference, vendor name or SAP code" /></label>
-        <StatusFilter label="Verification Status" value={verification} options={['Verified', 'Pending']} onChange={value => change('verification', value)} />
-        <StatusFilter label="Acknowledgement Status" value={acknowledgement} options={['Acknowledged', 'Pending']} onChange={value => change('acknowledgement', value)} />
+        <StatusFilter label="Vendor Data Status" value={verification} options={['Verified', 'Pending']} onChange={value => change('verification', value)} />
         <StatusFilter label="DMS Status" value={dms} options={['Synced', 'Pending']} onChange={value => change('dms', value)} />
+        <StatusFilter label="Overall Status" value={overall} options={['Pending Review', 'Pending DMS', 'Completed']} onChange={value => change('overall', value)} />
       </div>
       <Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>Refresh Existing Vendors</Button>
       {query.isPending ? <ApiLoader label="Loading Existing Vendors…" /> : query.isError ? <div role="alert"><p>Unable to load Existing Vendors. Check your access and try again.</p><Button variant="outline" onClick={() => void query.refetch()}>Try Again</Button></div> : <>
-        <RemotePaginatedRecords items={query.data.rows} totalItems={query.data.total} page={page} pageSize={pageSize} onPageChange={n => change('page', String(n))} onPageSizeChange={n => change('size', String(n))}>{rows => <div className="overflow-x-auto rounded-md border"><Table><TableHeader><TableRow>{['Reference', 'SAP Vendor Code', 'Vendor Name', 'Company', 'Submitted Date', 'Workflow Status', 'Verification', 'Acknowledgement', 'DMS', 'Actions'].map(label => <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader><TableBody>{!rows.length ? <TableRow><TableCell colSpan={10}>No Existing Vendors match these filters.</TableCell></TableRow> : rows.map(r => <TableRow key={r.id}>
-          <TableCell className="font-mono">{r.reference_number || 'Not submitted'}</TableCell><TableCell>{r.sap_vendor_code}</TableCell><TableCell className="font-medium">{r.vendor_name || 'Unnamed Vendor'}</TableCell><TableCell>{r.buyer_company || '—'}</TableCell><TableCell>{r.submitted_at ? formatDateTime(r.submitted_at) : '—'}</TableCell><TableCell>{r.status?.replace(/_/g, ' ')}</TableCell>
-          <TableCell><Badge variant={r.verification_status === 'Verified' ? 'default' : 'secondary'}>{r.verification_status}</Badge></TableCell><TableCell><Badge variant="outline">{r.acknowledgement_status}</Badge></TableCell><TableCell><Badge variant="outline">{r.dms_status}</Badge></TableCell>
+        <RemotePaginatedRecords items={query.data.rows} totalItems={query.data.total} page={page} pageSize={pageSize} onPageChange={n => change('page', String(n))} onPageSizeChange={n => change('size', String(n))}>{rows => <div className="overflow-x-auto rounded-md border"><Table><TableHeader><TableRow>{['Reference', 'SAP Vendor Code', 'Vendor Name', 'Company', 'Submitted Date', 'Vendor Data', 'DMS', 'Overall Status', 'Actions'].map(label => <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader><TableBody>{!rows.length ? <TableRow><TableCell colSpan={9}>No Existing Vendors match these filters.</TableCell></TableRow> : rows.map(r => <TableRow key={r.id}>
+          <TableCell className="font-mono">{r.reference_number || 'Not submitted'}</TableCell><TableCell>{r.sap_vendor_code}</TableCell><TableCell className="font-medium">{r.vendor_name || 'Unnamed Vendor'}</TableCell><TableCell>{r.buyer_company || '—'}</TableCell><TableCell>{r.submitted_at ? formatDateTime(r.submitted_at) : '—'}</TableCell>
+          <TableCell><Badge variant={r.verification_status === 'Verified' ? 'default' : 'secondary'}>{r.verification_status}</Badge></TableCell><TableCell><Badge variant="outline">{r.dms_status}</Badge></TableCell><TableCell><Badge variant={r.overall_status === 'Completed' ? 'default' : r.overall_status === 'Pending DMS' ? 'secondary' : 'outline'}>{r.overall_status}</Badge></TableCell>
           <TableCell><div className="flex gap-2"><Button size="sm" variant="outline" onClick={() => setViewRecord(r as Revalidation)}>View Details<span className="sr-only"> {r.vendor_name}</span></Button>{permissions.can('existing_vendor_reconciliation') && <Button size="sm" variant="outline" onClick={() => navigate(`/existing-vendor/reconciliation/${r.id}?from=all`)}>Compare<span className="sr-only"> {r.vendor_name}</span></Button>}</div></TableCell>
         </TableRow>)}</TableBody></Table></div>}</RemotePaginatedRecords>
       </>}

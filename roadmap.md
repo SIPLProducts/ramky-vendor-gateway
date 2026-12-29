@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Add nineteen-field Existing Vendor acknowledgement, required discrepancy remarks, Contact/Address/Classification review, and completion only after Vendor Data Verified plus confirmed DMS. Applied migrations 0017/0018; 19 frontend, 12 reconciliation, 4 DMS and isolated PostgreSQL tests passed.
+- [ ] Roll out field acknowledgement and completion gating to Quality/Production and verify real authorized records; awaits self-hosted deployment/access. DMS sending still awaits the API contract.
+
 - [x] Add E-prefixed first-submission references, persistent review-only acknowledgement, simplified comparison/DMS status and a caller-scoped All Existing Vendor list. Applied migrations 0015/0016 and deployed reconciliation; old references and New Vendor numbering preserved.
 - [x] Verify numbering/concurrency, acknowledgement/access, verification/DMS statuses and browser navigation; documented exact self-hosted files and safe rollback. Isolated PostgreSQL tests and 56 focused Bun tests passed; controlled signed-in browser checked simple review, DMS and list pages/filters/access.
 - [ ] Roll out simple acknowledgement/E references/All Existing Vendor to Quality/Production and check real authorized records and private files; awaits self-hosted deployment/access.

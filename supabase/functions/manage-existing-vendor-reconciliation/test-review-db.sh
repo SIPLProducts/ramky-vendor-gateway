@@ -22,6 +22,8 @@ PY
 "${PG[@]}" -f "$TMP/original-reference.sql" >/dev/null
 "${PG[@]}" -f "$ROOT/drizzle/migrations/0015_existing_vendor_simple_review_and_references.sql" >/dev/null
 "${PG[@]}" -f "$ROOT/drizzle/migrations/0016_existing_vendor_review_list_access.sql" >/dev/null
+"${PG[@]}" -f "$ROOT/drizzle/migrations/0017_existing_vendor_field_acknowledgement_completion.sql" >/dev/null
+"${PG[@]}" -f "$ROOT/drizzle/migrations/0018_fix_existing_vendor_comparison_paths.sql" >/dev/null
 "${PG[@]}" -f "$ROOT/supabase/functions/manage-existing-vendor-reconciliation/review.sql.test.sql"
 # Two concurrent transactions must allocate different identifiers.
 "${PG[@]}" -c "INSERT INTO existing_vendor_revalidations(submitted_at) SELECT now() FROM generate_series(1,20)" > "$TMP/one.log" & ONE=$!

@@ -1,51 +1,85 @@
 export const FIELDS = ['legal_name', 'trade_name', 'pan', 'gstin', 'msme_number', 'account_number', 'ifsc_code'] as const;
-export type Field = typeof FIELDS[number];
-export const LABELS: Record<Field, string> = { legal_name: 'Legal Name', trade_name: 'Trade Name', pan: 'PAN', gstin: 'GSTIN', msme_number: 'MSME Number', account_number: 'Account Number', ifsc_code: 'IFSC Code' };
-export type Values = Partial<Record<Field, unknown>> & Record<string, any>;
+export type CoreField = typeof FIELDS[number];
+export type Field = CoreField;
+export const ADDITIONAL_FIELDS = ['email', 'phone', 'address', 'city', 'postal_code', 'region', 'country', 'account_holder_name', 'msme_category', 'material_group', 'vendor_category', 'location'] as const;
+export type AdditionalField = typeof ADDITIONAL_FIELDS[number];
+export const REVIEW_FIELDS = [...FIELDS, ...ADDITIONAL_FIELDS] as const;
+export type ReviewField = CoreField | AdditionalField;
+export const LABELS: Record<ReviewField, string> = {
+  legal_name: 'Legal Name', trade_name: 'Trade Name', pan: 'PAN', gstin: 'GSTIN', msme_number: 'MSME Number', account_number: 'Account Number', ifsc_code: 'IFSC Code',
+  email: 'Email', phone: 'Phone', address: 'Address', city: 'City', postal_code: 'Postal Code', region: 'State / Region Code', country: 'Country', account_holder_name: 'Account Holder Name', msme_category: 'MSME Category', material_group: 'Material Group', vendor_category: 'Vendor Category', location: 'Location Classification',
+};
+export type Values = Partial<Record<ReviewField, unknown>> & Record<string, any>;
 export interface Decision { decision: 'accept_vendor' | 'retain_sap'; status?: string }
+export interface FieldAcknowledgement {
+  field: ReviewField; comparison: 'Matched' | 'Different' | 'Missing Data'; remark: string;
+  acknowledged_by: string; acknowledged_by_name: string; acknowledged_at: string; review_identity: string;
+}
 export interface Revalidation {
   id: string; vendor_name?: string; sap_vendor_code?: string; bp_number?: string; status: string;
-  updated_at?: string; acknowledged_at?: string | null; acknowledged_by?: string | null; acknowledgement_remark?: string | null; acknowledged_snapshot?: string | null; dms_synced_at?: string | null; verification_status?: string;
+  updated_at?: string; acknowledged_at?: string | null; acknowledged_by?: string | null; acknowledgement_remark?: string | null; acknowledged_snapshot?: string | null; dms_synced_at?: string | null; verification_status?: string; overall_status?: string;
+  field_acknowledgements?: Partial<Record<ReviewField, FieldAcknowledgement>>;
   reference_number?: string | null; buyer_company?: string | null; invited_by_name?: string | null;
   invited_by_email?: string | null; gstin?: string | null; location?: string | null;
   sap_master_snapshot: Values; current_sap_snapshot: Values; vendor_submitted_data: Values;
   kyc_api_results: Record<string, any>;
-  reconciliation_decisions: Partial<Record<Field, Decision>>; clarification_fields?: string[];
+  reconciliation_decisions: Partial<Record<CoreField, Decision>>; clarification_fields?: string[];
 }
 
-const PATHS: Record<Field, string[][]> = {
-  legal_name: [['legal_name'], ['legalName'], ['name'], ['organization', 'legalName'], ['international', 'company', 'companyName'], ['gst', 'name'], ['gst', 'legalName'], ['pan', 'name']],
+const PATHS: Record<ReviewField, string[][]> = {
+  legal_name: [['legal_name'], ['legalName'], ['name'], ['organization', 'legalName'], ['international', 'company', 'companyName'], ['gst', 'name'], ['gst', 'legalName'], ['pan', 'name'], ['pan', 'holderName']],
   trade_name: [['trade_name'], ['tradeName'], ['organization', 'tradeName'], ['gst', 'trade_name'], ['gst', 'tradeName']],
-  pan: [['pan'], ['statutory', 'pan'], ['pan', 'pan'], ['pan', 'number']],
+  pan: [['pan'], ['statutory', 'pan'], ['pan', 'number'], ['pan', 'pan']],
   gstin: [['gstin'], ['statutory', 'gstin'], ['gst', 'gstin']],
   msme_number: [['msme_number'], ['statutory', 'msmeNumber'], ['udyamNumber'], ['msme', 'msme'], ['msme', 'udyamNumber']],
   account_number: [['account_number'], ['accountNumber'], ['bank', 'accountNumber'], ['international', 'bank', 'accountNumber'], ['bank', 'account']],
   ifsc_code: [['ifsc_code'], ['ifsc'], ['bank', 'ifscCode'], ['international', 'bank', 'swiftCode'], ['bank', 'ifsc']],
+  email: [['email'], ['address', 'registeredEmail'], ['international', 'company', 'email1'], ['contact', 'ceoEmail']],
+  phone: [['phone'], ['address', 'registeredPhone'], ['international', 'company', 'contact1'], ['contact', 'ceoPhone']],
+  address: [['address'], ['international', 'company', 'addressLine1']],
+  city: [['city'], ['address', 'registeredCity'], ['international', 'company', 'city']],
+  postal_code: [['postal_code'], ['address', 'registeredPincode']],
+  region: [['region'], ['organization', 'state']],
+  country: [['country'], ['organization', 'country']],
+  account_holder_name: [['account_holder_name'], ['bank', 'accountHolderName']],
+  msme_category: [['msme_category'], ['msme', 'category']],
+  material_group: [['material_group'], ['organization', 'materialGroupVendor']],
+  vendor_category: [['vendor_category'], ['organization', 'vendorCategory']],
+  location: [['location'], ['organization', 'vendorLocation']],
 };
-export function sourceValue(source: Values | undefined, field: Field): unknown {
+export function sourceValue(source: Values | undefined, field: ReviewField): unknown {
   if (!source) return '';
+  if (field === 'address' && source.address && typeof source.address === 'object' && !Array.isArray(source.address)) {
+    const address = source.address as Record<string, unknown>;
+    const joined = ['registeredAddress', 'registeredAddressLine2', 'registeredAddressLine3', 'registeredAddressLine4'].map(key => address[key]).filter(value => typeof value === 'string' && value.trim()).join(', ');
+    if (joined) return joined;
+  }
   for (const path of PATHS[field]) {
     let value: any = source;
     for (const key of path) value = value?.[key];
+    if (Array.isArray(value)) {
+      const joined = value.filter(item => typeof item === 'string' || typeof item === 'number').map(String).map(item => item.trim()).filter(Boolean).join(', ');
+      if (joined) return joined;
+    }
     if (value !== undefined && value !== null && typeof value !== 'object' && String(value).trim()) return value;
   }
   return '';
 }
-export function normalize(field: Field, value: unknown): string {
+export function normalize(field: ReviewField, value: unknown): string {
   if (typeof value !== 'string' && typeof value !== 'number') return '';
   const text = String(value).normalize('NFKC').trim().toUpperCase();
-  return field === 'legal_name' || field === 'trade_name' ? text.replace(/\s+/g, ' ') : text.replace(/[\s-]+/g, '');
+  return ['pan', 'gstin', 'msme_number', 'account_number', 'ifsc_code'].includes(field) ? text.replace(/[\s-]+/g, '') : text.replace(/\s+/g, ' ');
 }
-export function displayValue(field: Field, value: unknown): string {
+export function displayValue(field: ReviewField, value: unknown): string {
   const text = typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
   if (!text) return '—';
   return field === 'account_number' || field === 'ifsc_code' ? `••••${text.length > 4 ? text.slice(-4) : ''}` : text;
 }
-export function kycValue(record: Revalidation, field: Field): { verified: boolean; value: unknown } {
+export function kycValue(record: Revalidation, field: CoreField): { verified: boolean; value: unknown } {
   const section = field === 'account_number' || field === 'ifsc_code' ? 'bank' : field === 'msme_number' ? 'msme' : field === 'gstin' || field === 'trade_name' ? 'gst' : 'pan';
   const entry = record.kyc_api_results?.[section] || record.kyc_api_results?.[field];
   if (!entry) return { verified: false, value: '' };
-  const keyByField: Record<Field, string[]> = {
+  const keyByField: Record<CoreField, string[]> = {
     legal_name: ['name', 'legal_name', 'holder_name'], trade_name: ['trade_name', 'tradeName'], pan: ['pan', 'number'], gstin: ['gstin'], msme_number: ['msme', 'udyamNumber'], account_number: ['account', 'accountNumber'], ifsc_code: ['ifsc', 'ifsc_code', 'ifscCode'],
   };
   let value = entry.value;
@@ -53,7 +87,7 @@ export function kycValue(record: Revalidation, field: Field): { verified: boolea
   return { verified: entry.verified === true, value: value || '' };
 }
 export type Result = 'match' | 'sap_mismatch' | 'change_detected' | 'not_verified' | 'clarification_requested';
-export function compareField(record: Revalidation, field: Field) {
+export function compareField(record: Revalidation, field: CoreField) {
   const invitation = normalize(field, sourceValue(record.sap_master_snapshot, field));
   const current = normalize(field, sourceValue(record.current_sap_snapshot, field));
   const vendor = normalize(field, sourceValue(record.vendor_submitted_data, field));
@@ -77,12 +111,12 @@ export function reconciliationReadiness(record: Revalidation) {
 }
 
 // Display comparisons are intentionally separate from existing review eligibility.
-export function valueComparison(current: unknown, submitted: unknown, field: Field = 'legal_name') {
+export function valueComparison(current: unknown, submitted: unknown, field: ReviewField = 'legal_name') {
   const sap = normalize(field, current);
   const vendor = normalize(field, submitted);
   return !sap || !vendor ? 'Missing Data' : sap === vendor ? 'Matched' : 'Different';
 }
-export function fieldEvidence(record: Revalidation, field: Field) {
+export function fieldEvidence(record: Revalidation, field: CoreField) {
   const kyc = kycValue(record, field);
   return {
     comparison: valueComparison(sourceValue(record.current_sap_snapshot, field), sourceValue(record.vendor_submitted_data, field), field),
@@ -90,6 +124,28 @@ export function fieldEvidence(record: Revalidation, field: Field) {
     kycVerified: kyc.verified && !!normalize(field, kyc.value) && valueComparison(kyc.value, sourceValue(record.vendor_submitted_data, field), field) === 'Matched',
     ...compareField(record, field),
   };
+}
+export function reviewComparison(record: Revalidation, field: ReviewField) {
+  return valueComparison(sourceValue(record.current_sap_snapshot, field), sourceValue(record.vendor_submitted_data, field), field);
+}
+export function fieldAcknowledgement(record: Revalidation, field: ReviewField) {
+  const entry = record.field_acknowledgements?.[field];
+  return entry?.acknowledged_at ? entry : undefined;
+}
+export function acknowledgedFieldCount(record: Revalidation) {
+  return REVIEW_FIELDS.filter(field => !!fieldAcknowledgement(record, field)).length;
+}
+export function allFieldsAcknowledged(record: Revalidation) {
+  return acknowledgedFieldCount(record) === REVIEW_FIELDS.length;
+}
+export function dataVerificationStatus(record: Revalidation): 'Verified' | 'Pending' {
+  if (record.status === 'completed' && record.dms_synced_at) return 'Verified';
+  return record.acknowledged_at && allFieldsAcknowledged(record) ? 'Verified' : 'Pending';
+}
+export function overallReviewStatus(record: Revalidation): 'Pending Review' | 'Pending DMS' | 'Completed' {
+  const verified = dataVerificationStatus(record) === 'Verified';
+  if (verified && record.dms_synced_at) return 'Completed';
+  return verified ? 'Pending DMS' : 'Pending Review';
 }
 export function eligibleDocumentIds(documents: readonly { id: string; is_current?: boolean }[]) {
   return documents.filter(doc => doc.is_current === true).map(doc => doc.id);
@@ -99,12 +155,11 @@ export function retainEligibleSelections(selected: readonly string[], eligible: 
   return [...new Set(selected)].filter(id => allowed.has(id));
 }
 
-
 /** Aggregate saved identifier evidence, never acknowledgement or SAP comparison. */
 export function verificationStatus(record: Revalidation): 'Verified' | 'Pending' {
   const data = record.vendor_submitted_data || {};
   if (data.vendorType === 'international') return 'Pending'; // No stored international KYC contract yet.
-  const applicable: Field[] = ['pan', 'account_number', 'ifsc_code'];
+  const applicable: CoreField[] = ['pan', 'account_number', 'ifsc_code'];
   if ((data.statutory?.isGstRegistered ?? data.isGstRegistered ?? data.gst?.registered) !== false) applicable.push('gstin');
   if ((data.statutory?.isMsmeRegistered ?? data.isMsmeRegistered ?? data.msme?.registered) !== false) applicable.push('msme_number');
   return applicable.every(field => fieldEvidence(record, field).kycVerified) ? 'Verified' : 'Pending';

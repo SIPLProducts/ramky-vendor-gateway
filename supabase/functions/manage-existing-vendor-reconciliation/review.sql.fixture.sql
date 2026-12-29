@@ -4,6 +4,7 @@ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(
 GRANT USAGE ON SCHEMA public,auth TO authenticated,anon,service_role;
 CREATE TYPE public.app_role AS ENUM('admin','approver');
 CREATE TABLE public.user_roles(user_id uuid,role public.app_role);
+CREATE TABLE public.profiles(id uuid,full_name text,email text);
 CREATE TABLE public.user_custom_roles(user_id uuid,custom_role_id uuid);
 CREATE TABLE public.custom_roles(id uuid,is_active boolean,tenant_id uuid);
 CREATE TABLE public.custom_role_screen_permissions(custom_role_id uuid,screen_key text,can_access boolean);
@@ -28,6 +29,7 @@ ALTER TABLE public.tenants ENABLE ROW LEVEL SECURITY;
 CREATE POLICY fixture_company ON public.tenants FOR SELECT TO authenticated USING(true);
 INSERT INTO public.tenants VALUES('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Fixture Company');
 INSERT INTO public.user_roles VALUES('11111111-1111-4111-8111-111111111111','admin');
+INSERT INTO public.profiles VALUES('11111111-1111-4111-8111-111111111111','Fixture Reviewer','reviewer@example.test');
 INSERT INTO public.role_screen_permissions VALUES('admin','existing_vendor_reconciliation',true,NULL);
 INSERT INTO public.existing_vendor_revalidations(id,tenant_id,created_by,reference_number,status,submitted_at) VALUES('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','20261216001','under_review',now());
 CREATE FUNCTION public.test_assert(ok boolean,message text) RETURNS void LANGUAGE plpgsql AS $$ BEGIN IF ok IS DISTINCT FROM true THEN RAISE EXCEPTION 'FAIL: %',message; END IF; END $$;

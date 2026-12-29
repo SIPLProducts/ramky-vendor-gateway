@@ -30,7 +30,7 @@ mock.module('../_shared/auth.ts', () => ({
 mock.module('../_shared/existing-vendor.ts', () => ({
   corsHeaders: {}, json: (body: any, status = 200) => new Response(JSON.stringify(body), { status }),
   adminClient: () => admin,
-  existingCallerClient: () => ({ ...admin, rpc: async (name: string, args: any) => { rpcCalls.push({ name, args }); return { data: name === "acknowledge_existing_vendor" ? { success: true } : !denied, error: rpcError ? { message: "Vendor data changed" } : null }; } }),
+  existingCallerClient: () => ({ ...admin, rpc: async (name: string, args: any) => { rpcCalls.push({ name, args }); return { data: ["acknowledge_existing_vendor", "acknowledge_existing_vendor_field"].includes(name) ? { success: true } : !denied, error: rpcError ? { message: "Vendor data changed" } : null }; } }),
   requireScreen: async () => { if (denied) throw new Error('Access denied'); },
   hasScreen: async () => !denied,
   lookupSapVendorMaster: async (...args: any[]) => {
@@ -107,4 +107,16 @@ test('atomic acknowledgement refusal is surfaced without fallback or SAP call', 
   rpcError = true; const response = await acknowledge();
   expect(response.status).toBe(400); expect((await response.json()).error).toContain('Vendor data changed');
   expect(calls).toHaveLength(0); expect(writes).toHaveLength(0);
+});
+
+const acknowledgeField = (payload: any = {}) => handler(new Request('https://example.test', { method: 'POST', body: JSON.stringify({ action: 'acknowledge_field', id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', field: 'pan', remark: '', expectedUpdatedAt: '2026-12-29T10:00:00Z', ...payload }) }));
+test('field acknowledgement delegates to the authenticated atomic field receipt', async () => {
+  expect((await acknowledgeField()).status).toBe(200);
+  expect(rpcCalls).toEqual([{ name: 'acknowledge_existing_vendor_field', args: { _id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', _field: 'pan', _remark: '', _expected_updated_at: '2026-12-29T10:00:00Z' } }]);
+  expect(calls).toHaveLength(0); expect(writes).toHaveLength(0);
+});
+test('invalid field and comparison version cannot acknowledge a field', async () => {
+  expect((await acknowledgeField({ field: 'not valid!' })).status).toBe(400);
+  expect((await acknowledgeField({ expectedUpdatedAt: 'bad' })).status).toBe(400);
+  expect(rpcCalls).toHaveLength(0);
 });

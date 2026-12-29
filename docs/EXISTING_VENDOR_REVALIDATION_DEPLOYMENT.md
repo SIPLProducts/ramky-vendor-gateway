@@ -1,5 +1,15 @@
 # Existing Vendor KYC Revalidation — Deployment and Verification
 
+## Nineteen-field acknowledgement and completion (29 December 2026)
+
+The reconciliation screen now requires acknowledgement of all seven Field Comparison rows and all twelve Contact, Address & Classification rows before overall Vendor Data acknowledgement. Matched fields store the server-generated `Acknowledged by <reviewer>` remark. Different or Missing Data fields require the reviewer's own remark. Acknowledgement records review only; it does not change SAP, accept vendor values, or pass KYC. Changes to SAP, submitted data or KYC evidence clear the field and overall receipts.
+
+All Existing Vendor shows Vendor Data, DMS and Overall Status. Overall Status becomes **Completed** only when Vendor Data is Verified and the DMS sync is confirmed. `sync-existing-vendor-dms` refuses to run before the server-side nineteen-field and overall gate passes, and records each successfully confirmed document in the completion event. Selecting documents in the browser still does not send them; the DMS API contract remains pending.
+
+For Quality/Production, back up first, then apply `drizzle/migrations/0017_existing_vendor_field_acknowledgement_completion.sql` followed by `drizzle/migrations/0018_fix_existing_vendor_comparison_paths.sql` exactly once. Deploy `manage-existing-vendor-reconciliation` and `sync-existing-vendor-dms` with the complete `_shared/` dependencies, and replace the complete frontend `dist/` built with that environment's values. The self-hosted `deploy-latest.sh` copies both new migrations automatically. No DMS API integration is included and no New Vendor migration is required.
+
+Verify with a non-production test record: a matched field needs no manual remark and names the reviewer; a different/missing field rejects an empty remark; overall acknowledgement is blocked until all nineteen fields are acknowledged; DMS is blocked before overall acknowledgement; and only explicit successful SAP document responses produce Completed. Existing completed records remain Completed for historical compatibility until their review data changes. Rollback requires restoring the frontend/functions and reversing only the new review schema through a new, reviewed migration; do not delete production review receipts.
+
 ## Restoration (28 December 2026)
 
 The temporary pause is withdrawn. Existing Vendor screens, permission controls and authorized actions are enabled again. New Vendor behavior, PAN/Aadhaar labels, custom-role Data Scope and unrelated security policies are unchanged.

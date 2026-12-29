@@ -120,6 +120,20 @@
       "when": 1798555381886,
       "tag": "0016_existing_vendor_review_list_access",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798557260959,
+      "tag": "0017_existing_vendor_field_acknowledgement_completion",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798557461941,
+      "tag": "0018_fix_existing_vendor_comparison_paths",
+      "breakpoints": true
     }
   ]
 }

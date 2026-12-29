@@ -18,6 +18,16 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const action = String(body.action || "list");
     const admin = adminClient();
+    if (action === "acknowledge_field") {
+      const id = String(body.id || ""); const field = String(body.field || ""); const remark = String(body.remark || "").trim();
+      const expected = String(body.expectedUpdatedAt || "");
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) || !/^[a-z_]+$/.test(field) || !expected || Number.isNaN(Date.parse(expected))) return json({ error: "A valid vendor, field and comparison version are required." }, 400);
+      const caller = existingCallerClient(req);
+      const { data, error } = await caller.rpc("acknowledge_existing_vendor_field", { _id: id, _field: field, _remark: remark, _expected_updated_at: expected });
+      if (error) throw new Error(error.message);
+      return json(data);
+    }
+
     if (action === "acknowledge") {
       const id = String(body.id || ""); const remark = String(body.remark || "").trim();
       const expected = String(body.expectedUpdatedAt || "");

@@ -757,6 +757,7 @@ export type Database = {
           dms_synced_at: string | null
           existing_vendor_code: string | null
           existing_vendor_name: string | null
+          field_acknowledgements: NonNullable<Json>
           id: string
           invitation_id: string
           kyc_api_results: NonNullable<Json>
@@ -798,6 +799,7 @@ export type Database = {
           dms_synced_at?: string | null
           existing_vendor_code?: string | null
           existing_vendor_name?: string | null
+          field_acknowledgements?: NonNullable<Json>
           id?: string
           invitation_id: string
           kyc_api_results?: NonNullable<Json>
@@ -838,6 +840,7 @@ export type Database = {
           dms_synced_at?: string | null
           existing_vendor_code?: string | null
           existing_vendor_name?: string | null
+          field_acknowledgements?: NonNullable<Json>
           id?: string
           invitation_id?: string
           kyc_api_results?: NonNullable<Json>
@@ -2994,6 +2997,8 @@ export type Database = {
           existing_vendor_code: string | null
           existing_vendor_name: string | null
           id: string | null
+          kyc_verification_status: string | null
+          overall_status: string | null
           reference_number: string | null
           sap_vendor_code: string | null
           status: string | null
@@ -3018,6 +3023,15 @@ export type Database = {
     Functions: {
       acknowledge_existing_vendor: {
         Args: { _expected_updated_at: string; _id: string; _remark: string }
+        Returns: Json
+      }
+      acknowledge_existing_vendor_field: {
+        Args: {
+          _expected_updated_at: string
+          _field: string
+          _id: string
+          _remark: string
+        }
         Returns: Json
       }
       approver_visible_vendor_ids: {
@@ -3065,13 +3079,47 @@ export type Database = {
         Returns: boolean
       }
       dashboard_reader_scope: { Args: { _user_id: string }; Returns: string }
+      existing_vendor_comparison_normalize: {
+        Args: { field: string; value: string }
+        Returns: string
+      }
+      existing_vendor_comparison_value: {
+        Args: { field: string; source: Json }
+        Returns: string
+      }
+      existing_vendor_data_verified: {
+        Args: {
+          acknowledged_at: string
+          acknowledged_snapshot: string
+          acknowledgements: Json
+          review_identity: string
+        }
+        Returns: boolean
+      }
       existing_vendor_evidence_value: {
         Args: { entry: Json; keys: string[] }
         Returns: string
       }
+      existing_vendor_field_comparison: {
+        Args: { field: string; sap: Json; submitted: Json }
+        Returns: string
+      }
+      existing_vendor_json_text: { Args: { value: Json }; Returns: string }
+      existing_vendor_missing_review_fields: {
+        Args: { acknowledgements: Json; review_identity: string }
+        Returns: string[]
+      }
       existing_vendor_normalized_identifier: {
         Args: { value: string }
         Returns: string
+      }
+      existing_vendor_record_data_verified: {
+        Args: { _id: string }
+        Returns: boolean
+      }
+      existing_vendor_review_fields: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
       }
       existing_vendor_review_identity: {
         Args: { kyc: Json; sap: Json; submitted: Json }

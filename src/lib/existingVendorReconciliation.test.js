@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { FIELDS, normalize, displayValue, compareField, reconciliationReadiness, sourceValue, kycValue, valueComparison, fieldEvidence, eligibleDocumentIds, retainEligibleSelections, verificationStatus, documentSyncStatus } from './existingVendorReconciliation.ts';
+import { FIELDS, REVIEW_FIELDS, normalize, displayValue, compareField, reconciliationReadiness, sourceValue, kycValue, valueComparison, fieldEvidence, reviewComparison, acknowledgedFieldCount, allFieldsAcknowledged, dataVerificationStatus, overallReviewStatus, eligibleDocumentIds, retainEligibleSelections, verificationStatus, documentSyncStatus } from './existingVendorReconciliation.ts';
 const base = () => ({ id: 'one', status: 'under_review', sap_master_snapshot: {}, current_sap_snapshot: {}, vendor_submitted_data: {}, kyc_api_results: {}, reconciliation_decisions: {} });
 describe('Existing Vendor Comparison', () => {
   test('display separates equal SAP values from KYC and preserves review eligibility', () => {
@@ -126,5 +126,41 @@ describe('Simple Existing Vendor review statuses', () => {
     expect(documentSyncStatus({ ...doc, file_path: 'record/replacement.pdf' }, [event])).toBe('Pending');
     expect(documentSyncStatus({ ...doc, uploaded_at: '2026-12-29T12:00:00Z' }, [event])).toBe('Pending');
     event.details.documents[0].success = false; expect(documentSyncStatus(doc, [event])).toBe('Pending');
+  });
+});
+
+describe('Nineteen-field acknowledgement and completion', () => {
+  test('requires every comparison and additional field before Vendor Data is verified', () => {
+    const r = base();
+    expect(REVIEW_FIELDS).toHaveLength(19);
+    expect(acknowledgedFieldCount(r)).toBe(0);
+    r.acknowledged_at = '2026-12-29T14:00:00Z';
+    expect(dataVerificationStatus(r)).toBe('Pending');
+    expect(allFieldsAcknowledged(r)).toBe(false);
+    r.field_acknowledgements = Object.fromEntries(REVIEW_FIELDS.map(field => [field, { field, comparison: 'Missing Data', remark: `Reviewed ${field}`, acknowledged_by: 'reviewer', acknowledged_by_name: 'Reviewer', acknowledged_at: '2026-12-29T13:00:00Z', review_identity: 'same' }]));
+    expect(acknowledgedFieldCount(r)).toBe(19);
+    expect(allFieldsAcknowledged(r)).toBe(true);
+    expect(dataVerificationStatus(r)).toBe('Verified');
+    expect(overallReviewStatus(r)).toBe('Pending DMS');
+    r.dms_synced_at = '2026-12-29T15:00:00Z';
+    expect(overallReviewStatus(r)).toBe('Completed');
+  });
+  test('additional contact, address and classification values use the same comparison rules', () => {
+    const r = base();
+    r.current_sap_snapshot = { email: 'VENDOR@EXAMPLE.COM', address: '1 Main Road', material_group: ['A', 'B'], city: 'Hyderabad' };
+    r.vendor_submitted_data = { address: { registeredEmail: 'vendor@example.com', registeredAddress: '1 Main Road', registeredCity: 'Hyderabad' }, organization: { materialGroupVendor: ['A', 'B'] } };
+    expect(reviewComparison(r, 'email')).toBe('Matched');
+    expect(reviewComparison(r, 'address')).toBe('Matched');
+    expect(reviewComparison(r, 'city')).toBe('Matched');
+    expect(reviewComparison(r, 'material_group')).toBe('Matched');
+    expect(reviewComparison(r, 'phone')).toBe('Missing Data');
+    r.current_sap_snapshot.city = 'Secunderabad';
+    expect(reviewComparison(r, 'city')).toBe('Different');
+  });
+  test('historical completed records remain completed without inventing new field receipts', () => {
+    const r = base(); r.status = 'completed'; r.dms_synced_at = '2026-12-29T15:00:00Z';
+    expect(dataVerificationStatus(r)).toBe('Verified');
+    expect(overallReviewStatus(r)).toBe('Completed');
+    expect(acknowledgedFieldCount(r)).toBe(0);
   });
 });
