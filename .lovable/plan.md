@@ -6,8 +6,15 @@ Add an **Export Excel** button to **All Existing Vendor**. Download a branded wo
 
 ## Workbook contents
 
-1. **Existing Vendors** sheet: reference, SAP vendor code, vendor name, company, Approval Route, submitted date, Vendor Data status, DMS status and overall status.
-2. **SAP vs Submitted** sheet: reference, SAP vendor code, vendor name, field name, Current SAP, Vendor Submitted and comparison result. Include the nineteen review fields, separate PAN Holder Name and MSME Entity Name, and any additional saved vendor-submitted fields using readable labels. When no corresponding SAP field exists, leave SAP blank rather than inventing a comparison.
+Use one main **Existing Vendor Data** sheet with **one row per vendor**, rather than one row per comparison field.
+
+Start with reference, SAP vendor code, vendor name, company, Approval Route, submitted date, Vendor Data status, DMS status and overall status. Then place related values in adjacent paired columns:
+
+| Vendor Name | GSTIN — Current SAP | GSTIN — Vendor Submitted | PAN — Current SAP | PAN — Vendor Submitted | … |
+|---|---|---|---|---|---|
+| Saved vendor name | Saved SAP GSTIN | Submitted GSTIN | Saved SAP PAN | Submitted PAN | Other paired fields |
+
+Repeat this pattern for Legal Name, Trade Name, MSME Number, bank details, contact, address and classification fields. Include the nineteen review fields, separate PAN Holder Name and MSME Entity Name, and any additional saved vendor-submitted fields using readable labels. When no corresponding SAP field exists, leave SAP blank rather than inventing a value. Keep related columns grouped and use cell colors to identify saved match/difference results without adding a result column after every pair.
 
 Use the saved current SAP comparison, not a new SAP lookup. Where no current comparison was saved, clearly show **Not Compared**; do not silently substitute the original SAP snapshot. MSME No leaves the entity name blank. Preserve the review screen's bank masking and show identifiers as text to retain leading zeros.
 
@@ -23,11 +30,11 @@ Do not add detailed KYC provider responses, acknowledgement histories or documen
 
 ## Appearance
 
-- Use the existing locally bundled Ramky logo on both sheets, with the report title, generation date and record count above the table.
+- Use the existing locally bundled Ramky logo above the sheet, with the report title, generation date and record count.
 - Use rich blue-to-green gradient headers with high-contrast white text.
 - Distinguish Current SAP columns with pale blue, Vendor Submitted with pale teal and identity columns with neutral backgrounds.
 - Use green for Matched, Verified, Synced and Completed; amber for pending or missing data; pale red for Different. Add a short legend so color is not the only explanation.
-- Use a clear Arial font, restrained weights, sensible column widths, readable long addresses, filters and frozen table headers.
+- Use a clear Arial font, restrained weights, sensible column widths, readable long addresses, filters and frozen table headers plus vendor identity columns so names remain visible while scrolling across paired values.
 
 ## Technical details
 
@@ -41,5 +48,5 @@ Keep workbook generation in the browser. No new table, migration, permission cha
 
 - Add tests for full pagination, filters, access/read failures, saved SAP/submitted mapping, missing comparisons, MSME applicability, bank masking and text identifiers.
 - Exercise Export Excel in Chromium with controlled records, including more than one page and a completed vendor.
-- Inspect the downloaded workbook for the embedded logo, gradient headers, column colors, filters, frozen headers and correct values; inspect both sheets for readable layout.
+- Inspect the downloaded workbook for the embedded logo, gradient headers, paired column colors, filters, frozen headers/identity columns and correct values; verify one row per vendor and readable layout.
 - Confirm that export makes no write or fresh SAP requests, and check the latest build result.
