@@ -239,3 +239,15 @@ Back up the working frontend `dist/` and deployed functions first. Build the com
 Verify summary email and a second lookup, exact detail request for the clicked vendor, correct GSTIN/Udyam, masked bank comparison, decisions/second reviewer, error/retry, Back to Queue, direct-link hidden mode and unchanged New Vendor flow. Rollback restores the backed-up frontend and function sources; no schema rollback is required.
 
 Verification: 60 focused frontend/handler/shared-runtime tests passed. Controlled signed-in Chromium checks covered email display and replacement across lookups, separate Compare navigation, masked account mismatch, comments/readiness gating, SAP error/retry and administrator-hidden direct links without process calls. These used isolated responses and created no invitations or vendor records. Real private-network SAP requests, Quality/Production deployment and full authorized reconciliation remain pending there.
+
+## Vendor Data / Vendor DMS tabs
+
+This follow-up is frontend-only. Build and replace the complete `dist/` with the Quality/Production environment settings after backing up the working version; do not overwrite credentials. No additional migration or function deployment is needed for the tabs. The earlier live comparison functions must already be deployed.
+
+Vendor Data separates SAP/vendor Matched, Different and Missing Data from saved KYC verification and review resolution. Verify opens saved field evidence only; it never runs KYC, accepts a change or resolves a difference. Bank masking, independent second review, required comments and existing reconciliation eligibility remain unchanged.
+
+Vendor DMS allows current-document selection across pages, Select All and Clear Selection; previous versions remain viewable/downloadable but cannot be selected. Selection survives tab changes, and refresh removes selections no longer current. Preview/download use private Process B storage. Sync Selected Documents remains disabled pending the supplied API contract; the existing send-all action is not exposed as a substitute. Existing DMS functions and historical status remain unchanged.
+
+Verification: 36 focused tests passed. Controlled signed-in Chromium checks exercised equal values with missing KYC, changed invitation SAP, missing evidence, read-only Verify, Accept/Retain/Clarify with comments, bank pending second review, selection across pages/tabs, refresh cleanup, image preview/rotation, nonempty downloaded PNG, denied-file feedback and hidden-mode blocking without comparison calls. All service responses and vendor details in these checks were fictional; real private-file authorization and Quality/Production rollout remain pending. Rollback restores the backed-up `dist/`.
+
+The selected-document integration waits for endpoint/authentication and request/response samples, including partial-success and completion rules. Provide private credentials through Secrets, never chat. A later server change must send only authorized current selected documents and require explicit SAP confirmation before recording success; a successful subset must not automatically complete the entire application.

@@ -1,5 +1,9 @@
 # Roadmap
 
+- [x] Add Vendor Data/Vendor DMS tabs, separate match/KYC/review indicators, saved-evidence Verify and current-document selection. Passed 36 focused tests and controlled signed-in browser checks for comments, decisions, bank pending review, pagination/selection cleanup, private preview/download, denied-file feedback and hidden-mode blocking. No server or schema changes.
+- [ ] Verify these tabs against real Quality/Production accounts and files; awaits self-hosted deployment/access. Controlled checks used fictional responses and made no live review decisions.
+- [ ] Implement selected-document DMS sending after the owner provides the API contract, authentication and success/completion rules. Selection must not call SAP before then.
+
 - [x] Display SAP email in Existing Vendor lookup, map supplied detail fields correctly and open a dedicated live-SAP comparison screen. Passed 60 focused tests, real Deno compilation and controlled signed-in comparison/email/error/visibility checks; preserved New Vendor and review safeguards. Deployed all nine shared-mapper functions to Lovable Cloud and documented frontend/functions-only rollout.
 - [ ] Verify live SAP comparison and email autofill in Quality/Production; awaits self-hosted access and reachable SAP services.
 

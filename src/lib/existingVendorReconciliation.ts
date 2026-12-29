@@ -74,3 +74,26 @@ export function reconciliationReadiness(record: Revalidation) {
   const editable = ['reconciliation_pending', 'under_review'].includes(record.status);
   return { ready: editable && unresolved.length === 0, editable, unresolved };
 }
+
+// Display comparisons are intentionally separate from existing review eligibility.
+export function valueComparison(current: unknown, submitted: unknown, field: Field = 'legal_name') {
+  const sap = normalize(field, current);
+  const vendor = normalize(field, submitted);
+  return !sap || !vendor ? 'Missing Data' : sap === vendor ? 'Matched' : 'Different';
+}
+export function fieldEvidence(record: Revalidation, field: Field) {
+  const kyc = kycValue(record, field);
+  return {
+    comparison: valueComparison(sourceValue(record.current_sap_snapshot, field), sourceValue(record.vendor_submitted_data, field), field),
+    kycComparison: valueComparison(kyc.value, sourceValue(record.vendor_submitted_data, field), field),
+    kycVerified: kyc.verified && !!normalize(field, kyc.value) && valueComparison(kyc.value, sourceValue(record.vendor_submitted_data, field), field) === 'Matched',
+    ...compareField(record, field),
+  };
+}
+export function eligibleDocumentIds(documents: readonly { id: string; is_current?: boolean }[]) {
+  return documents.filter(doc => doc.is_current === true).map(doc => doc.id);
+}
+export function retainEligibleSelections(selected: readonly string[], eligible: readonly string[]) {
+  const allowed = new Set(eligible);
+  return [...new Set(selected)].filter(id => allowed.has(id));
+}

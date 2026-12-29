@@ -1,7 +1,32 @@
 import { describe, expect, test } from 'bun:test';
-import { FIELDS, normalize, displayValue, compareField, reconciliationReadiness, sourceValue, kycValue } from './existingVendorReconciliation.ts';
+import { FIELDS, normalize, displayValue, compareField, reconciliationReadiness, sourceValue, kycValue, valueComparison, fieldEvidence, eligibleDocumentIds, retainEligibleSelections } from './existingVendorReconciliation.ts';
 const base = () => ({ id: 'one', status: 'under_review', sap_master_snapshot: {}, current_sap_snapshot: {}, vendor_submitted_data: {}, kyc_api_results: {}, reconciliation_decisions: {} });
 describe('Existing Vendor Comparison', () => {
+  test('display separates equal SAP values from KYC and preserves review eligibility', () => {
+    const r = base(); r.current_sap_snapshot.pan = r.vendor_submitted_data.pan = 'ABC';
+    expect(fieldEvidence(r, 'pan').comparison).toBe('Matched');
+    expect(fieldEvidence(r, 'pan').kycVerified).toBe(false);
+    expect(fieldEvidence(r, 'pan').sapChanged).toBe(true);
+    expect(reconciliationReadiness(r).ready).toBe(true);
+    r.kyc_api_results.pan = { verified: true, value: 'ABC' };
+    expect(fieldEvidence(r, 'pan').kycVerified).toBe(true);
+    r.kyc_api_results.pan.value = 'XYZ';
+    expect(fieldEvidence(r, 'pan').kycVerified).toBe(false);
+    expect(fieldEvidence(r, 'pan').kycComparison).toBe('Different');
+  });
+  test('display labels different and missing values without inventing matches', () => {
+    expect(valueComparison('AAA', 'BBB', 'pan')).toBe('Different');
+    expect(valueComparison('', '', 'pan')).toBe('Missing Data');
+    expect(valueComparison('AAA', '', 'pan')).toBe('Missing Data');
+    expect(valueComparison('', 'BBB', 'pan')).toBe('Missing Data');
+    expect(valueComparison('  Acme   Ltd ', 'ACME LTD')).toBe('Matched');
+  });
+  test('only explicitly current documents are selectable and refresh removes stale selections', () => {
+    const ids = eligibleDocumentIds([{ id: 'one', is_current: true }, { id: 'old', is_current: false }, { id: 'unknown' }]);
+    expect(ids).toEqual(['one']);
+    expect(retainEligibleSelections(['one', 'old', 'one'], ids)).toEqual(['one']);
+    expect(retainEligibleSelections(['one'], ['replacement'])).toEqual([]);
+  });
   test('normalizes names without removing meaningful punctuation', () => {
     expect(normalize('legal_name', '  Acme   Ltd ')).toBe('ACME LTD');
     expect(normalize('legal_name', 'A & B')).not.toBe(normalize('legal_name', 'AB'));
