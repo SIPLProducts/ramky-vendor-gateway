@@ -2,9 +2,9 @@
 
 ## What you asked
 
-You asked whether the submitted value and the KYC value are the same. For reference **20261216003** they are, on every field:
+You asked whether the submitted value and the KYC value are the same. For reference **20261216003**, the saved submitted and KYC snapshot values agree on the populated fields. This does not independently confirm the original provider response:
 
-| Field | Vendor Submitted | KYC Returned | Same? |
+| Field | Vendor Submitted | Saved KYC Details | Same? |
 | --- | --- | --- | --- |
 | Legal Name | Sri Krishna Harsha Hydraulics | Sri Krishna Harsha Hydraulics (GST) | Yes |
 | Trade Name | SRI KRISHNA HARSHA HYDRAULICS | SRI KRISHNA HARSHA HYDRAULICS (GST) | Yes |
@@ -35,11 +35,11 @@ Each field now takes its KYC value from the verification that actually covers it
 
 The PAN holder's personal name is no longer used for Legal Name. Show a separate **PAN Holder Name** display row, not a note under PAN Number:
 
-| Field | Current SAP | Vendor Submitted Details | KYC Returned |
+| Field | Current SAP | Vendor Submitted Details | Saved KYC Details |
 | --- | --- | --- | --- |
 | PAN Holder Name | — (not present in the saved SAP snapshot) | KOTA SRINIVAS | KOTA SRINIVAS · PAN |
 
-Read submitted PAN Holder Name from the saved registration and returned PAN Holder Name from the PAN response. Show the same-value result between those two names without claiming a SAP match. Do not substitute SAP Legal Name when the SAP holder name is absent. This extra display row does not add a twentieth required acknowledgement or invalidate saved nineteen-field reviews.
+Read submitted PAN Holder Name from the saved registration and the saved holder-name evidence from the PAN section, clearly identifying snapshot versus independently retained provider response. Show the same-value result between those two names without claiming a SAP match. Do not substitute SAP Legal Name when the SAP holder name is absent. This extra display row does not add a twentieth required acknowledgement or invalidate saved nineteen-field reviews.
 
 ### 2. Add MSME Entity Name and Account Holder Name
 
@@ -67,13 +67,13 @@ The existing submission serializer builds KYC snapshots from registration fields
 
 The Legal Name row must clearly preserve both values requested by the owner:
 
-| Field | Current SAP (saved comparison response) | Vendor Submitted Details | Comparison | KYC Returned |
+| Field | Current SAP (saved comparison response) | Vendor Submitted Details | Comparison | Saved KYC Details |
 | --- | --- | --- | --- | --- |
 | Legal Name | Sri Krishna Harsha Hydraulics | Sri Krishna Harsha Hydraulics | Matched | Sri Krishna Harsha Hydraulics · GST |
 
 Use the saved current SAP comparison response for Current SAP and the saved submitted registration for Vendor Submitted Details. Never copy one source into the other or replace either with the PAN holder name. Viewing the saved preview does not call SAP again.
 
-A one-line explanation sits above the table: Comparison is Current SAP against Vendor Submitted; KYC is the value returned by the verification source and whether it matches the submitted value.
+A one-line explanation sits above the table: Comparison is Current SAP against Vendor Submitted; Saved KYC Details identifies saved evidence and its origin, not a fresh verification.
 
 The "Saved KYC Evidence" popup is removed.
 
