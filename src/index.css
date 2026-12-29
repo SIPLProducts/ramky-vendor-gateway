@@ -197,8 +197,6 @@
   --login-input-border: 210 35% 88%;
   --login-card: 0 0% 100%;
   --login-card-border: 210 30% 92%;
-  --login-circle: 216 10% 91%;
-  --login-circle-shadow: 218 14% 65%;
   --login-button-foreground: 0 0% 100%;
   --login-gradient: linear-gradient(115deg, hsl(var(--login-brand-blue)) 0%, hsl(var(--login-brand-teal)) 52%, hsl(var(--login-brand-green)) 100%);
 }
@@ -781,15 +779,10 @@ textarea::placeholder {
   .login-panel::before {
     content: '';
     position: absolute;
-    width: calc(100% - 1.5rem);
-    max-width: 38rem;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
+    width: min(42rem, 90vw);
     aspect-ratio: 1;
     border-radius: 9999px;
-    background: hsl(var(--login-circle));
-    box-shadow: 18px 26px 48px -18px hsl(var(--login-circle-shadow) / 0.48), -18px -20px 42px -12px hsl(var(--login-card) / 0.95);
+    background: radial-gradient(circle, hsl(var(--login-card) / 0.82), hsl(var(--login-card) / 0.18) 68%, transparent 72%);
     pointer-events: none;
   }
 
@@ -797,30 +790,17 @@ textarea::placeholder {
     position: relative;
   }
 
-  .login-panel {
-    min-height: 42rem;
-    isolation: isolate;
-    background: hsl(var(--background));
-  }
-
-  .login-theme .login-circle-content {
-    max-width: 30rem;
-    width: 80%;
-    padding: 0;
-  }
-
   .login-theme .login-card {
     --card-header-size: 2rem;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
+    border: 1px solid hsl(var(--login-card-border));
+    border-radius: 1.5rem;
+    background: hsl(var(--login-card) / 0.94);
+    box-shadow: 0 24px 60px -34px hsl(var(--login-brand-blue) / 0.42), var(--shadow-md);
+    backdrop-filter: blur(10px);
   }
 
-  .login-theme .login-card-header {
-    padding-top: 0;
-    padding-left: 0;
-    padding-right: 0;
+  .login-card-header {
+    padding-top: 2rem;
   }
 
   .login-title {
@@ -836,8 +816,8 @@ textarea::placeholder {
     font-size: 0.95rem;
   }
 
-  .login-theme .login-card-content {
-    padding: 1rem 0 0;
+  .login-card-content {
+    padding: 1.5rem 2rem 2rem;
   }
 
   .login-form {
@@ -902,23 +882,18 @@ textarea::placeholder {
     font-weight: 500;
   }
 
-  .login-theme .login-footer {
-    max-width: 100%;
-    margin-top: 1rem;
-    margin-left: auto;
-    margin-right: auto;
-    font-size: 0.75rem;
+  .login-footer {
     line-height: 1.6;
   }
 }
 
 @media (max-width: 767px) {
-  .login-theme .login-card-header {
-    padding-top: 0;
+  .login-card-header {
+    padding-top: 1.5rem;
   }
 
-  .login-theme .login-card-content {
-    padding: 1rem 0 0;
+  .login-card-content {
+    padding: 1.25rem 1.25rem 1.5rem;
   }
 
   .login-theme .login-card {
