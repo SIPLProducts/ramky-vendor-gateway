@@ -15,7 +15,7 @@ You asked whether the submitted value and the KYC value are the same. For refere
 
 The only mismatch was on screen: the popup showed **KOTA SRINIVAS** under Legal Name because the code reads the PAN holder's personal name for that field instead of the GST business name. That name belongs to the PAN check, not to the Legal Name comparison.
 
-This plan fixes that source selection and puts the values in the table so you can see them without opening a popup. They are not always the same — that is why the comparison stays — but for this vendor every field agrees.
+This plan fixes that source selection and puts the values in the table so you can see them without opening a popup. Submitted and returned values are separate sources and can differ. For this vendor the populated fields match; MSME is empty and its check was skipped, not Verified.
 
 ## Changes
 
@@ -46,6 +46,14 @@ The KYC column shows:
 - the value the verification returned (or a dash when there is none)
 - a small source tag: GST, PAN, Bank or MSME
 - the Verified / Pending badge, meaning the KYC value matches the submitted value
+
+The Legal Name row must clearly preserve both values requested by the owner:
+
+| Field | Current SAP (saved comparison response) | Vendor Submitted Details | Comparison | KYC Returned |
+| --- | --- | --- | --- | --- |
+| Legal Name | Sri Krishna Harsha Hydraulics | Sri Krishna Harsha Hydraulics | Matched | Sri Krishna Harsha Hydraulics · GST |
+
+Use the saved current SAP comparison response for Current SAP and the saved submitted registration for Vendor Submitted Details. Never copy one source into the other or replace either with the PAN holder name. Viewing the saved preview does not call SAP again.
 
 A one-line explanation sits above the table: Comparison is Current SAP against Vendor Submitted; KYC is the value returned by the verification source and whether it matches the submitted value.
 
