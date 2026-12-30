@@ -15,7 +15,8 @@ Keep **Reference Number** and add a separately stored **Existing Vendor Ref Numb
 3. Keep both values unchanged on resubmission and later review/DMS updates. Drafts have no submission reference.
 4. Populate the new column for already-submitted records from their saved `reference_number`. Preserve historical references exactly; do not renumber older records or restart the E sequence.
 5. Show the saved **Existing Vendor Ref Number** in the submission success popup and confirmation screen. Keep **Reference Number** available and label **SAP Vendor Code** separately.
-6. Add **Existing Vendor Ref Number** beside the existing reference in the Reconciliation Queue and All Existing Vendor list, and include it in the saved preview and Excel export. Preserve filtering, pagination, access restrictions and review rules.
+6. In the **Existing Vendor** screen's **Reconciliation Queue**, display two adjacent columns explicitly named **Reference Number** and **Existing Vendor Ref Number**. Show both in the comparison screen's vendor summary too.
+7. Display the same two columns in **All Existing Vendor**, and include both in its saved preview and Excel export. Preserve filtering, pagination, access restrictions and review rules; keep compact, single-line reference cells.
 
 ## Technical details
 - Update the existing reference-assignment trigger so its early-return paths also maintain the new column without accepting a caller-supplied replacement reference.
