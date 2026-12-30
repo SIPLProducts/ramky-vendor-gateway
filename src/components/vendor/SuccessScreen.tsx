@@ -8,6 +8,8 @@ interface SuccessScreenProps {
   status: RegistrationStatus;
   vendorId?: string;
   referenceNumber?: string | null;
+  existingVendorRefNumber?: string | null;
+  sapVendorCode?: string | null;
   financeComments?: string | null;
   purchaseComments?: string | null;
   onEdit?: () => void;
@@ -19,6 +21,8 @@ export function SuccessScreen({
   status,
   vendorId,
   referenceNumber,
+  existingVendorRefNumber,
+  sapVendorCode,
   financeComments,
   purchaseComments,
   onEdit,
@@ -142,6 +146,8 @@ export function SuccessScreen({
             <span className="text-sm font-mono font-medium text-foreground">{referenceNumber || (vendorId ? vendorId.slice(0, 8).toUpperCase() : '')}</span>
           </div>
         )}
+        {existingVendorRefNumber && <div className="mt-2 text-sm"><span className="text-muted-foreground">Existing Vendor Ref Number: </span><span className="font-mono font-medium">{existingVendorRefNumber}</span></div>}
+        {sapVendorCode && <div className="mt-2 text-sm"><span className="text-muted-foreground">SAP Vendor Code: </span><span className="font-mono font-medium">{sapVendorCode}</span></div>}
       </div>
 
       {/* Edit Button for Failed Status */}

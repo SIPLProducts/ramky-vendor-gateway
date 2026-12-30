@@ -8,7 +8,7 @@ const colors = { identity: 'F1F5F9', sap: 'EAF2FF', submitted: 'E8F7F4', status:
 export async function createExistingVendorWorkbook(summaries: any[], details: Revalidation[], now = new Date()) {
   const { columns, rows } = buildExportTable(summaries, details);
   const workbook = new ExcelJS.Workbook(); workbook.creator = 'Ramky Vendor Portal'; workbook.created = now;
-  const sheet = workbook.addWorksheet('Existing Vendor Data', { views: [{ state: 'frozen', xSplit: 3, ySplit: 6 }] });
+  const sheet = workbook.addWorksheet('Existing Vendor Data', { views: [{ state: 'frozen', xSplit: 4, ySplit: 6 }] });
   sheet.columns = columns.map(c => ({ width: c.width }));
   const response = await fetch(logoUrl); if (!response.ok) throw new Error('Unable to load the Ramky logo. Please try again.');
   const bytes = new Uint8Array(await response.arrayBuffer());

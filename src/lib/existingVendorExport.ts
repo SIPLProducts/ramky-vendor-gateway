@@ -1,7 +1,7 @@
 import { REVIEW_FIELDS, LABELS, sourceValue, displayValue, reviewComparison, submittedReviewName, msmeNameApplicable, approvalRouteLabel, type Revalidation } from './existingVendorReconciliation';
 
 export interface ExportFilters { search: string; verification: string; overall: string; dms: string }
-export const SUMMARY_COLUMNS = 'id,tenant_id,sap_vendor_code,bp_number,vendor_name,existing_vendor_code,existing_vendor_name,reference_number,status,created_at,updated_at,submitted_at,verification_status,acknowledged_at,acknowledged_by,acknowledgement_remark,dms_status,overall_status,buyer_company';
+export const SUMMARY_COLUMNS = 'id,tenant_id,sap_vendor_code,bp_number,vendor_name,existing_vendor_code,existing_vendor_name,reference_number,existing_vendor_ref_number,status,created_at,updated_at,submitted_at,verification_status,acknowledged_at,acknowledged_by,acknowledgement_remark,dms_status,overall_status,buyer_company';
 export function applyExistingVendorFilters(request: any, filters: ExportFilters) {
   const safe = filters.search.trim().replace(/[^\p{L}\p{N}\s_-]/gu, '').slice(0, 100).replace(/[_%]/g, '');
   if (safe) request = request.or(`reference_number.ilike.%${safe}%,vendor_name.ilike.%${safe}%,sap_vendor_code.ilike.%${safe}%`);
@@ -39,7 +39,7 @@ export async function loadExportDetails(rows: any[], read: (id: string) => Promi
 }
 export type ExportCell = { value: string; comparison?: string; kind: 'identity' | 'sap' | 'submitted' | 'status' };
 export type ExportColumn = { header: string; kind: ExportCell['kind']; width: number };
-const identity = ['Reference', 'SAP Vendor Code', 'Vendor Name', 'Company', 'Approval Route', 'Submitted Date', 'Vendor Data', 'DMS', 'Overall Status', 'Saved SAP Comparison'];
+const identity = ['Reference Number', 'Existing Vendor Ref Number', 'SAP Vendor Code', 'Vendor Name', 'Company', 'Approval Route', 'Submitted Date', 'Vendor Data', 'DMS', 'Overall Status', 'Saved SAP Comparison'];
 const names = ['pan_holder_name', 'msme_entity_name'] as const;
 const nameLabels = { pan_holder_name: 'PAN Holder Name', msme_entity_name: 'MSME Entity Name' };
 const text = (value: unknown) => value == null ? '' : String(value);
@@ -68,13 +68,13 @@ function extraSubmitted(record: Revalidation) {
 export function buildExportTable(summaries: any[], details: Revalidation[]) {
   const extras = details.map(extraSubmitted);
   const extraKeys = [...new Set(extras.flatMap(Object.keys))].sort();
-  const columns: ExportColumn[] = identity.map((header, i) => ({ header, kind: i >= 6 ? 'status' : 'identity', width: i === 2 || i === 3 ? 30 : 24 }));
+  const columns: ExportColumn[] = identity.map((header, i) => ({ header, kind: i >= 7 ? 'status' : 'identity', width: i === 3 || i === 4 ? 30 : 24 }));
   const fields = [...REVIEW_FIELDS, ...names];
   for (const field of fields) for (const kind of ['sap','submitted'] as const) columns.push({ header: `${LABELS[field as keyof typeof LABELS] || nameLabels[field as keyof typeof nameLabels]} — ${kind === 'sap' ? 'Current SAP' : 'Vendor Submitted'}`, kind, width: field === 'address' ? 45 : 28 });
   for (const key of extraKeys) columns.push({ header: `${humanize(key)} — Vendor Submitted`, kind: 'submitted', width: 28 });
   const rows = summaries.map((summary, i) => {
     const record = details[i]; const hasSap = Object.keys(record.current_sap_snapshot).length > 0;
-    const values = [summary.reference_number || 'Not submitted', summary.sap_vendor_code, summary.vendor_name, summary.buyer_company, approvalRouteLabel(record), summary.submitted_at, summary.verification_status, summary.dms_status, summary.overall_status, hasSap ? 'Saved Comparison' : 'Not Compared'];
+    const values = [summary.reference_number || 'Not submitted', summary.existing_vendor_ref_number || 'Not submitted', summary.sap_vendor_code, summary.vendor_name, summary.buyer_company, approvalRouteLabel(record), summary.submitted_at, summary.verification_status, summary.dms_status, summary.overall_status, hasSap ? 'Saved Comparison' : 'Not Compared'];
     const row: ExportCell[] = values.map((value, index) => ({ value: text(value), kind: columns[index].kind }));
     for (const field of fields) {
       const isName = names.includes(field as any);

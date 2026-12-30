@@ -109,7 +109,11 @@ for f in $(ls -1 "$MIG_DIR"/*.sql 2>/dev/null | sort); do
     continue
   fi
   echo ">> apply  $fname"
-  if "${PSQL[@]}" < "$f"; then
+  # This migration briefly disables only the timestamp trigger for its backfill.
+  # Keep the new reference schema/backfill/trigger restoration atomic.
+  MIG_ARGS=()
+  [[ "$fname" != "20261230130000_existing_vendor_reference_copy.sql" ]] || MIG_ARGS=(--single-transaction -f -)
+  if "${PSQL[@]}" "${MIG_ARGS[@]}" < "$f"; then
     "${PSQL[@]}" -c \
       "INSERT INTO public._vms_migrations(filename) VALUES ('${fname}') ON CONFLICT DO NOTHING" \
       >/dev/null

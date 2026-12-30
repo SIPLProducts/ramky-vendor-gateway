@@ -204,6 +204,8 @@ function VendorRegistrationContent({
       vendorPhone?: string;
       contactPerson?: string;
       vendorRef?: string;
+      existingVendorRef?: string;
+      sapVendorCode?: string;
     } | null;
     errorMessage: string | null;
   }>({ open: false, inviter: null, status: 'success', vendorIdentity: null, errorMessage: null });
@@ -1608,7 +1610,9 @@ function VendorRegistrationContent({
         vendorIdentity: isExistingMode ? {
           vendorName: existingVendorName,
           vendorEmail: existingInvitation?.email,
-          vendorRef: existingVendorCode,
+          vendorRef: (vendor as any)?.reference_number ?? undefined,
+          existingVendorRef: (vendor as any)?.existing_vendor_ref_number ?? undefined,
+          sapVendorCode: existingVendorCode,
         } : vendorIdentity,
         errorMessage,
       });
@@ -1826,7 +1830,9 @@ function VendorRegistrationContent({
         <SuccessScreen
           status={isExistingMode ? 'submitted' : vendorStatusState}
           vendorId={isExistingMode ? undefined : vendorId || undefined}
-          referenceNumber={isExistingMode ? null : submittedReferenceNumber ?? (existingVendor as any)?.reference_number ?? undefined}
+          referenceNumber={submittedReferenceNumber ?? (existingVendor as any)?.reference_number ?? undefined}
+          existingVendorRefNumber={isExistingMode ? (existingVendor as any)?.existing_vendor_ref_number ?? submittedReferenceNumber : undefined}
+          sapVendorCode={isExistingMode ? existingVendorCode : undefined}
           financeComments={isExistingMode ? null : (existingVendor as any)?.finance_comments}
           purchaseComments={isExistingMode ? null : (existingVendor as any)?.purchase_comments}
           onEdit={isExistingMode || isTokenMode ? undefined : handleStartEdit}

@@ -34,6 +34,8 @@ export interface RevalidationData {
 export interface RevalidationRecord {
   id: string;
   status: string;
+  reference_number?: string | null;
+  existing_vendor_ref_number?: string | null;
   tenant_id?: string;
   sap_vendor_code?: string;
   existing_vendor_code?: string | null;

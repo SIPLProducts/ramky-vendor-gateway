@@ -757,6 +757,7 @@ export type Database = {
           dms_synced_at: string | null
           existing_vendor_code: string | null
           existing_vendor_name: string | null
+          existing_vendor_ref_number: string | null
           field_acknowledgements: NonNullable<Json>
           id: string
           invitation_id: string
@@ -799,6 +800,7 @@ export type Database = {
           dms_synced_at?: string | null
           existing_vendor_code?: string | null
           existing_vendor_name?: string | null
+          existing_vendor_ref_number?: string | null
           field_acknowledgements?: NonNullable<Json>
           id?: string
           invitation_id: string
@@ -840,6 +842,7 @@ export type Database = {
           dms_synced_at?: string | null
           existing_vendor_code?: string | null
           existing_vendor_name?: string | null
+          existing_vendor_ref_number?: string | null
           field_acknowledgements?: NonNullable<Json>
           id?: string
           invitation_id?: string
@@ -2996,6 +2999,7 @@ export type Database = {
           dms_synced_at: string | null
           existing_vendor_code: string | null
           existing_vendor_name: string | null
+          existing_vendor_ref_number: string | null
           id: string | null
           kyc_verification_status: string | null
           overall_status: string | null

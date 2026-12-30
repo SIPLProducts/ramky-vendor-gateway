@@ -52,7 +52,7 @@ export default function ExistingVendorReconciliation() {
     if (!Array.isArray(result.items)) throw new Error('Invalid Queue Response');
     return result.items;
   } });
-  const filtered = (queue.data ?? []).filter(inReconciliationQueue).filter(r => [approvalRouteLabel(r), reconciliationQueueStatus(r), r.vendor_name, r.sap_vendor_code, r.bp_number, r.status, r.reference_number, r.buyer_company, r.invited_by_name, r.invited_by_email, r.gstin, r.location].some(v => v?.toLowerCase().includes(search.trim().toLowerCase())));
+  const filtered = (queue.data ?? []).filter(inReconciliationQueue).filter(r => [approvalRouteLabel(r), reconciliationQueueStatus(r), r.vendor_name, r.sap_vendor_code, r.bp_number, r.status, r.reference_number, r.existing_vendor_ref_number, r.buyer_company, r.invited_by_name, r.invited_by_email, r.gstin, r.location].some(v => v?.toLowerCase().includes(search.trim().toLowerCase())));
   const commentsRecord = (queue.data ?? []).find(r => r.id === commentsFor) || null;
   const viewRecord = (queue.data ?? []).find(r => r.id === viewFor) || null;
   if (id) return <main className="existing-vendor-compact space-y-3 text-foreground">
@@ -63,11 +63,12 @@ export default function ExistingVendorReconciliation() {
     <header><h1 className="text-2xl font-semibold">Existing Vendor Reconciliation</h1><p className="text-muted-foreground">Compare submitted data with SAP and acknowledge your review.</p></header>
     <Card><CardHeader className="existing-vendor-card-header"><div className="existing-vendor-toolbar"><CardTitle>Reconciliation Queue</CardTitle>{queue.data && <span className="text-xs text-muted-foreground">{filtered.length} Records</span>}<label className="existing-vendor-search"><span className="sr-only">Search Vendors</span><Search aria-hidden="true" className="h-4 w-4 text-muted-foreground" /><Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Vendor, Reference, Buyer, SAP Code, GSTIN Or Status" /></label><CompactActionButton label="Refresh Queue" disabled={queue.isFetching} onClick={() => void queue.refetch()}><RefreshCw className={`h-4 w-4 ${queue.isFetching ? 'animate-spin' : ''}`} /></CompactActionButton></div></CardHeader><CardContent className="space-y-3">
       {queue.isPending ? <ApiLoader label="Loading Reconciliation Queue…" /> : queue.isError ? <Failure retry={() => void queue.refetch()} /> : !filtered.length ? <p role="status">{search ? 'No Vendors Match Your Search.' : 'No Vendors Awaiting Reconciliation.'}</p> : <>
-        <PaginatedRecords items={filtered} resetKey={search}>{items => <div className="overflow-x-auto rounded-md border"><Table className="existing-vendor-queue-table"><TableHeader><TableRow>{['Buyer Company', 'Invited By', 'Vendor', 'Reference Number', 'GSTIN', 'SAP Vendor Code', 'Approval Route', 'Status', 'Actions'].map(h => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader><TableBody>{items.map(r => <TableRow key={r.id}>
+        <PaginatedRecords items={filtered} resetKey={search}>{items => <div className="overflow-x-auto rounded-md border"><Table className="existing-vendor-queue-table"><TableHeader><TableRow>{['Buyer Company', 'Invited By', 'Vendor', 'Reference Number', 'Existing Vendor Ref Number', 'GSTIN', 'SAP Vendor Code', 'Approval Route', 'Status', 'Actions'].map(h => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader><TableBody>{items.map(r => <TableRow key={r.id}>
           <TableCell><CompactName value={r.buyer_company || '—'} /></TableCell>
           <TableCell className="existing-vendor-buyer"><CompactName value={r.invited_by_name || '—'} />{r.invited_by_email && r.invited_by_email !== r.invited_by_name && <CompactName value={r.invited_by_email} className="text-xs text-muted-foreground" />}</TableCell>
           <TableCell className="existing-vendor-name font-medium"><CompactName value={r.vendor_name || 'Unnamed Vendor'} /></TableCell>
           <TableCell className="font-mono text-sm">{r.reference_number || '—'}</TableCell>
+          <TableCell className="font-mono text-sm">{r.existing_vendor_ref_number || '—'}</TableCell>
           <TableCell className="font-mono text-sm">{r.gstin || '—'}</TableCell>
           <TableCell>{r.sap_vendor_code || '—'}</TableCell>
           <TableCell>{approvalRouteLabel(r)}</TableCell>
@@ -143,7 +144,7 @@ export function ExistingVendorReviewWorkbench({ id, readOnly = false }: { id: st
   return <section aria-label="Vendor Reconciliation Detail" className="existing-vendor-review space-y-3">
     <Card className="border-primary/20"><CardContent className="p-3 space-y-2">
       <div className="flex flex-wrap justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-primary">{readOnly ? 'Existing Vendor · Saved Review Preview' : 'Existing Vendor · SAP & KYC Comparison'}</p><h1 className="text-2xl font-semibold mt-2">{r.vendor_name || 'Vendor Review'}</h1></div><Badge variant="outline" className="self-start">{statusLabel(r.status)}</Badge></div>
-      <div className="flex flex-wrap gap-x-8 gap-y-2 text-sm"><span>SAP Vendor Code: <strong>{r.sap_vendor_code || '—'}</strong></span><span>BP Number: <strong>{r.bp_number || '—'}</strong></span><span>Reference: <strong>{r.reference_number || '—'}</strong></span>{!readOnly && <span>Live SAP fetched: <strong>{query.data.sapFetchedAt ? formatDateTime(query.data.sapFetchedAt) : '—'}</strong></span>}</div>
+      <div className="flex flex-wrap gap-x-8 gap-y-2 text-sm"><span>SAP Vendor Code: <strong>{r.sap_vendor_code || '—'}</strong></span><span>BP Number: <strong>{r.bp_number || '—'}</strong></span><span>Reference Number: <strong>{r.reference_number || '—'}</strong></span><span>Existing Vendor Ref Number: <strong>{r.existing_vendor_ref_number || '—'}</strong></span>{!readOnly && <span>Live SAP fetched: <strong>{query.data.sapFetchedAt ? formatDateTime(query.data.sapFetchedAt) : '—'}</strong></span>}</div>
     </CardContent></Card>
     {readOnly && <p role="status" className="rounded-md border bg-muted/30 p-3">Read-only saved review. Viewing does not refresh SAP or change acknowledgements.</p>}
     {readOnly && !hasSavedComparison && <p role="status" className="rounded-md border p-3">No saved SAP comparison is available. Submitted details, acknowledgements and documents are shown as stored.</p>}

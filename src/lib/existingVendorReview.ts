@@ -9,6 +9,7 @@ export interface ExistingVendorReviewSummary {
   sap_vendor_code?: string | null;
   bp_number?: string | null;
   reference_number?: string | null;
+  existing_vendor_ref_number?: string | null;
   buyer_company?: string | null;
   invited_by_name?: string | null;
   invited_by_email?: string | null;
@@ -54,6 +55,7 @@ export function existingVendorReviewModel(detail: ExistingVendorReviewDetail, su
   return {
     id: revalidation.id,
     reference_number: summary.reference_number ?? revalidation.reference_number,
+    existing_vendor_ref_number: summary.existing_vendor_ref_number ?? revalidation.existing_vendor_ref_number,
     existing_vendor_code: revalidation.existing_vendor_code || summary.existing_vendor_code || summary.sap_vendor_code || revalidation.sap_vendor_code,
     existing_vendor_name: revalidation.existing_vendor_name || summary.existing_vendor_name || summary.vendor_name || revalidation.vendor_name,
     legal_name: company?.companyName || form.organization.legalName || revalidation.existing_vendor_name || revalidation.vendor_name,

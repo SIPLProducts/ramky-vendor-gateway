@@ -1,7 +1,7 @@
 import { test, expect } from 'bun:test';
 import { applyExistingVendorFilters, loadExportSummaries, loadExportDetails, buildExportTable } from './existingVendorExport.ts';
 const record = (id = '1') => ({ id, approval_mode: 'direct_reconciliation', current_sap_snapshot: { gstin: '001234', legal_name: 'Example Ltd', account_number: '000001234567', ifsc_code: 'BANK0000123' }, vendor_submitted_data: { organization: { legalName: 'Example Ltd' }, statutory: { gstin: '001234', pan: '=NOT_A_FORMULA', isMsmeRegistered: false, panHolderName: 'Example Person', msmeEnterpriseName: 'STALE' }, bank: { accountNumber: '000001234567', ifscCode: 'BANK0000123', accountHolderName: 'Example Holder' }, financial: { turnoverYear1: '25000' } }, sap_master_snapshot: { gstin: 'OLD' }, kyc_api_results: {} });
-const summary = id => ({ id, reference_number: 'E00001', vendor_name: 'Example Ltd', sap_vendor_code: '000123', buyer_company: 'Example Company', verification_status: 'Verified', dms_status: 'Synced', overall_status: 'Completed' });
+const summary = id => ({ id, reference_number: 'E00001', existing_vendor_ref_number: 'E00001', vendor_name: 'Example Ltd', sap_vendor_code: '000123', buyer_company: 'Example Company', verification_status: 'Verified', dms_status: 'Synced', overall_status: 'Completed' });
 test('exports all pages even when the server returns fewer rows than requested', async () => {
  const calls = [];
  const rows = await loadExportSummaries(async (from, to) => { calls.push([from,to]); return { data: Array.from({length: Math.min(3, 11-from)}, (_,i) => summary(String(from+i))), count: 11 }; });
@@ -30,10 +30,10 @@ test('one vendor per row with adjacent SAP/submitted GST values and text identif
  const table=buildExportTable([summary('1')],[record()]);expect(table.rows.length).toBe(1);
  const i=table.columns.findIndex(c=>c.header==='GSTIN — Current SAP');
  expect(table.columns[i+1].header).toBe('GSTIN — Vendor Submitted');expect(table.rows[0][i].value).toBe('001234');expect(table.rows[0][i+1].value).toBe('001234');expect(table.rows[0][i].comparison).toBe('Matched');
- expect(table.rows[0][1].value).toBe('000123');expect(table.rows[0][8].value).toBe('Completed');expect(table.rows[0][4].value).toBe('Direct To Reconciliation');
+ expect(table.rows[0][2].value).toBe('000123');expect(table.rows[0][9].value).toBe('Completed');expect(table.rows[0][5].value).toBe('Direct To Reconciliation');
 });
 test('no saved comparison never falls back to original SAP or invents a match', () => {
- const r=record();r.current_sap_snapshot={};const t=buildExportTable([summary('1')],[r]);const i=t.columns.findIndex(c=>c.header==='GSTIN — Current SAP');expect(t.rows[0][i].value).toBe('');expect(t.rows[0][i].comparison).toBe('Not Compared');expect(t.rows[0][9].value).toBe('Not Compared');
+ const r=record();r.current_sap_snapshot={};const t=buildExportTable([summary('1')],[r]);const i=t.columns.findIndex(c=>c.header==='GSTIN — Current SAP');expect(t.rows[0][i].value).toBe('');expect(t.rows[0][i].comparison).toBe('Not Compared');expect(t.rows[0][10].value).toBe('Not Compared');
 });
 test('bank identifiers stay masked, MSME No blanks entity, and holder names stay separate', () => {
  const t=buildExportTable([summary('1')],[record()]);const value=label=>t.rows[0][t.columns.findIndex(c=>c.header===label)].value;
@@ -49,4 +49,11 @@ test('MSME Yes displays entity, differences remain distinct, and extra saved dat
 test('extra structured submitted rows retain values without leaking credentials or inactive MSME names', () => {
  const r=record();r.vendor_submitted_data.msme={name:'STALE LEGACY'};r.vendor_submitted_data.financial.rows=[{year:'2026',amount:123}];r.vendor_submitted_data.customFieldValues={password:'PRIVATE SECRET'};
  const t=buildExportTable([summary('1')],[r]);expect(t.columns.some(c=>c.header==='Financial Rows 1 Amount — Vendor Submitted')).toBe(true);expect(JSON.stringify(t)).not.toContain('PRIVATE SECRET');expect(JSON.stringify(t)).not.toContain('STALE LEGACY');
+});
+
+test('exports both saved references without substituting the SAP code or renumbering legacy records', () => {
+ const rows = [summary('1'), {...summary('2'),reference_number:'20261216001',existing_vendor_ref_number:'20261216001'}, {...summary('3'),reference_number:null,existing_vendor_ref_number:null}];
+ const t = buildExportTable(rows, rows.map(s=>record(s.id)));
+ expect(t.columns.slice(0,3).map(c=>c.header)).toEqual(['Reference Number','Existing Vendor Ref Number','SAP Vendor Code']);
+ expect(t.rows.map(r=>r.slice(0,3).map(c=>c.value))).toEqual([['E00001','E00001','000123'],['20261216001','20261216001','000123'],['Not submitted','Not submitted','000123']]);
 });

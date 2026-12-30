@@ -19,9 +19,9 @@ CREATE TABLE public.existing_vendor_revalidation_events(id uuid DEFAULT gen_rand
 CREATE FUNCTION public.can_access_screen(_user_id uuid,_screen_key text,_tenant_id uuid DEFAULT NULL) RETURNS boolean LANGUAGE sql AS $$ SELECT false $$;
 CREATE FUNCTION public.can_view_existing_vendor_revalidation(_user_id uuid,_revalidation_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$ SELECT EXISTS(SELECT 1 FROM existing_vendor_revalidations r WHERE r.id=_revalidation_id AND (r.created_by=_user_id OR EXISTS(SELECT 1 FROM user_roles WHERE user_id=_user_id AND role='admin'))) $$;
 CREATE FUNCTION public.assign_existing_vendor_reference_number() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$;
-CREATE TRIGGER existing_vendor_assign_reference_number BEFORE INSERT OR UPDATE OF submitted_at,status ON public.existing_vendor_revalidations FOR EACH ROW EXECUTE FUNCTION public.assign_existing_vendor_reference_number();
+CREATE TRIGGER existing_vendor_assign_reference_number BEFORE INSERT OR UPDATE ON public.existing_vendor_revalidations FOR EACH ROW EXECUTE FUNCTION public.assign_existing_vendor_reference_number();
 CREATE FUNCTION public.test_updated() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.updated_at:=clock_timestamp(); RETURN NEW; END $$;
-CREATE TRIGGER updated BEFORE UPDATE ON public.existing_vendor_revalidations FOR EACH ROW EXECUTE FUNCTION public.test_updated();
+CREATE TRIGGER update_existing_vendor_revalidations_updated_at BEFORE UPDATE ON public.existing_vendor_revalidations FOR EACH ROW EXECUTE FUNCTION public.test_updated();
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO authenticated;
 ALTER TABLE public.existing_vendor_revalidations ENABLE ROW LEVEL SECURITY;
 CREATE POLICY fixture_visible ON public.existing_vendor_revalidations FOR SELECT TO authenticated USING(public.can_view_existing_vendor_revalidation((SELECT auth.uid()),id));

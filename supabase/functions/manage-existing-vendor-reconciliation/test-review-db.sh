@@ -24,9 +24,11 @@ PY
 "${PG[@]}" -f "$ROOT/drizzle/migrations/0016_existing_vendor_review_list_access.sql" >/dev/null
 "${PG[@]}" -f "$ROOT/drizzle/migrations/0017_existing_vendor_field_acknowledgement_completion.sql" >/dev/null
 "${PG[@]}" -f "$ROOT/drizzle/migrations/0018_fix_existing_vendor_comparison_paths.sql" >/dev/null
+"${PG[@]}" -f "$ROOT/drizzle/migrations/0019_existing_vendor_reference_copy.sql" >/dev/null
 "${PG[@]}" -f "$ROOT/supabase/functions/manage-existing-vendor-reconciliation/review.sql.test.sql"
+"${PG[@]}" -f "$ROOT/supabase/functions/manage-existing-vendor-reconciliation/reference.sql.test.sql"
 # Two concurrent transactions must allocate different identifiers.
 "${PG[@]}" -c "INSERT INTO existing_vendor_revalidations(submitted_at) SELECT now() FROM generate_series(1,20)" > "$TMP/one.log" & ONE=$!
 "${PG[@]}" -c "INSERT INTO existing_vendor_revalidations(submitted_at) SELECT now() FROM generate_series(1,20)" > "$TMP/two.log" & TWO=$!
 wait "$ONE"; wait "$TWO"
-"${PG[@]}" -c "SELECT test_assert((SELECT count(*)=count(DISTINCT reference_number) FROM existing_vendor_revalidations WHERE reference_number IS NOT NULL),'concurrent references unique'); SELECT 'Concurrent allocation passed' AS result;"
+"${PG[@]}" -c "SELECT test_assert((SELECT count(*)=count(DISTINCT reference_number) FROM existing_vendor_revalidations WHERE reference_number IS NOT NULL),'concurrent references unique'); SELECT test_assert((SELECT bool_and(existing_vendor_ref_number=reference_number) FROM existing_vendor_revalidations WHERE submitted_at IS NOT NULL),'concurrent reference copies identical'); SELECT 'Concurrent allocation passed' AS result;"

@@ -134,6 +134,13 @@
       "when": 1798557461941,
       "tag": "0018_fix_existing_vendor_comparison_paths",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798616292495,
+      "tag": "0019_existing_vendor_reference_copy",
+      "breakpoints": true
     }
   ]
 }

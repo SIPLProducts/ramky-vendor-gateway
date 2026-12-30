@@ -8,6 +8,8 @@ export interface VendorIdentity {
   vendorPhone?: string;
   contactPerson?: string;
   vendorRef?: string;
+  existingVendorRef?: string;
+  sapVendorCode?: string;
 }
 
 interface SubmissionSuccessDialogProps {
@@ -111,11 +113,14 @@ export function SubmissionSuccessDialog({
               {vendorIdentity.vendorRef && (
                 <div className="flex items-center gap-2">
                   <Hash className="h-3.5 w-3.5 text-primary shrink-0" />
-                  <span className="font-mono">{vendorIdentity.vendorRef}</span>
+                  <span className="font-mono">{vendorIdentity.existingVendorRef ? "Reference Number: " : ""}{vendorIdentity.vendorRef}</span>
                 </div>
               )}
             </div>
           )}
+
+          {vendorIdentity?.existingVendorRef && <p className="text-left text-xs text-foreground">Existing Vendor Ref Number: <span className="font-mono font-medium">{vendorIdentity.existingVendorRef}</span></p>}
+          {vendorIdentity?.sapVendorCode && <p className="text-left text-xs text-foreground">SAP Vendor Code: <span className="font-mono font-medium">{vendorIdentity.sapVendorCode}</span></p>}
 
           {isSuccess && inviter?.email && (
             <div className="rounded-md border bg-muted/40 p-3 text-foreground">

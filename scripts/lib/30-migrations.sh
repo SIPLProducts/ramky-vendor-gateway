@@ -8,6 +8,15 @@ if [[ ! -d "$MIG_SRC" ]]; then
   return 0 2>/dev/null || exit 0
 fi
 
+# Stage the new reference migration under the same name used by deploy-latest.
+# Existing installations must already have the preceding Process B migrations.
+REFERENCE_SOURCE="$SOURCE_DIR/drizzle/migrations/0019_existing_vendor_reference_copy.sql"
+[[ -f "$REFERENCE_SOURCE" ]] || { echo "Missing Existing Vendor reference migration." >&2; exit 1; }
+MIG_STAGE=$(mktemp -d /tmp/vms-reference-migrations.XXXXXX)
+cp "$MIG_SRC/"*.sql "$MIG_STAGE/"
+cp "$REFERENCE_SOURCE" "$MIG_STAGE/20261230130000_existing_vendor_reference_copy.sql"
+MIG_SRC="$MIG_STAGE"
+
 log "Applying SQL migrations from $MIG_SRC"
 
 # Ensure tracking table
@@ -30,8 +39,10 @@ for f in $(ls -1 "$MIG_SRC"/*.sql 2>/dev/null | sort); do
     skipped=$((skipped+1)); continue
   fi
   echo "  applying $fname"
+  MIG_ARGS=()
+  [[ "$fname" != "20261230130000_existing_vendor_reference_copy.sql" ]] || MIG_ARGS=(--single-transaction -f -)
   if docker compose -f "$BACKEND_DIR/docker-compose.yml" exec -T db \
-       psql -U postgres -d postgres -v ON_ERROR_STOP=1 < "$f" >/dev/null; then
+       psql -U postgres -d postgres -v ON_ERROR_STOP=1 "${MIG_ARGS[@]}" < "$f" >/dev/null; then
     docker compose -f "$BACKEND_DIR/docker-compose.yml" exec -T db \
       psql -U postgres -d postgres -c \
       "INSERT INTO public._applied_migrations(filename) VALUES ('${fname}') ON CONFLICT DO NOTHING" >/dev/null
@@ -41,6 +52,7 @@ for f in $(ls -1 "$MIG_SRC"/*.sql 2>/dev/null | sort); do
     failed=$((failed+1))
   fi
 done
+rm -rf "$MIG_STAGE"
 echo "Migrations: applied=$applied skipped=$skipped failed=$failed"
 [[ $failed -eq 0 ]] || { echo "Stopping: migration failures."; exit 1; }
 
