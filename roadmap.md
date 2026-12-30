@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Save SAP detail idnum on Compare and show it as Reference Number only in Existing Vendor Reconciliation, blank before Compare; preserve the E submission reference and other screens. Verified focused tests and controlled Chromium blank/compare/return/reload/search plus unchanged All Existing Vendor, preview and Excel. Lovable Cloud function deployed; real SAP comparison and self-hosted rollout remain unverified.
+
 - [x] Store Existing Vendor Ref Number as the same first-submission reference, show both reference columns in Existing Vendor and All Existing Vendor, and correct submission confirmations and Excel. Applied migration 0019 and deployed queue function; verified saved live references, 66 focused tests, isolated PostgreSQL first-submit/resubmit/legacy/concurrency rules, and controlled Chromium queue/comparison/list/preview/download/confirmation checks. Live requesting account queue is empty; controlled samples required. Quality/Production rollout waits on self-hosted access; both installers stage the new migration atomically for existing Process B installations.
 
 - [x] Add the SAP-style Vendor DMS result popup and send clean original filenames without storage UUID prefixes. Passed 55 focused Bun tests, 4 real Deno transport tests, Deno compilation and controlled Chromium success/error/retry/completion popup checks at desktop/mobile sizes. Stored files and confirmation paths unchanged; New Vendor sender unchanged. No real SAP uploads or existing SAP renames performed; Quality/Production rollout awaits self-hosted access.

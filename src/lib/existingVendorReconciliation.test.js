@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { canSyncVendorDms, approvalRouteLabel, reconciliationQueueStatus, inReconciliationQueue, FIELDS, REVIEW_FIELDS, normalize, displayValue, compareField, reconciliationReadiness, sourceValue, kycValue, valueComparison, fieldEvidence, reviewComparison, acknowledgedFieldCount, allFieldsAcknowledged, dataVerificationStatus, overallReviewStatus, eligibleDocumentIds, retainEligibleSelections, verificationStatus, documentSyncStatus, reviewLoadAction, savedKycDisplay, submittedReviewName, msmeNameApplicable } from './existingVendorReconciliation.ts';
+import { sapComparisonReference, canSyncVendorDms, approvalRouteLabel, reconciliationQueueStatus, inReconciliationQueue, FIELDS, REVIEW_FIELDS, normalize, displayValue, compareField, reconciliationReadiness, sourceValue, kycValue, valueComparison, fieldEvidence, reviewComparison, acknowledgedFieldCount, allFieldsAcknowledged, dataVerificationStatus, overallReviewStatus, eligibleDocumentIds, retainEligibleSelections, verificationStatus, documentSyncStatus, reviewLoadAction, savedKycDisplay, submittedReviewName, msmeNameApplicable } from './existingVendorReconciliation.ts';
 const base = () => ({ id: 'one', status: 'under_review', sap_master_snapshot: {}, current_sap_snapshot: {}, vendor_submitted_data: {}, kyc_api_results: {}, reconciliation_decisions: {} });
 describe('Existing Vendor Comparison', () => {
   test('read-only previews load saved details instead of refreshing SAP comparison', () => {
@@ -246,4 +246,14 @@ describe('DMS eligibility after data acknowledgement', () => {
     for (const status of ['in_approval', 'clarification_pending', 'draft', 'rejected', 'cancelled', 'completed']) expect(canSyncVendorDms({ ...reviewed(), status })).toBe(false);
     expect(canSyncVendorDms({ ...reviewed(), updated_at: null })).toBe(false);
   });
+});
+
+test('SAP reference stays blank before Compare without falling back to the submission reference', () => {
+  expect(sapComparisonReference({...base(), reference_number: 'E00002', existing_vendor_ref_number: 'E00002'})).toBe('');
+});
+test('SAP reference displays the saved comparison ID while submission reference remains separate', () => {
+  const r = {...base(), reference_number:'E00002', existing_vendor_ref_number:'E00002',current_sap_snapshot:{sap_reference_number:'20260717002'}};
+  expect(sapComparisonReference(r)).toBe('20260717002');
+  expect(r.existing_vendor_ref_number).toBe('E00002');
+  expect(sapComparisonReference({...r,current_sap_snapshot:{},sap_reference_number:'20260717002'})).toBe('20260717002');
 });

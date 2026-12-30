@@ -1,6 +1,12 @@
 export const RECONCILIATION_FIELDS = ["legal_name", "trade_name", "pan", "gstin", "msme_number", "account_number", "ifsc_code"] as const;
 export type ReconciliationField = typeof RECONCILIATION_FIELDS[number];
 
+// Only a live comparison captures this reference; invitation summaries do not.
+export function withSapComparisonReference(record: any): Record<string, any> {
+  const value = record?.raw?.idnum ?? record?.raw?.IDNUM;
+  return { ...record, sap_reference_number: typeof value === 'string' || typeof value === 'number' ? String(value).trim() || null : null };
+}
+
 const PATHS: Record<ReconciliationField, string[][]> = {
   legal_name: [["legal_name"], ["legalName"], ["name"], ["organization", "legalName"], ["international", "company", "companyName"], ["gst", "name"], ["gst", "legalName"], ["pan", "name"], ["pan", "holderName"]],
   trade_name: [["trade_name"], ["tradeName"], ["organization", "tradeName"], ["gst", "trade_name"], ["gst", "tradeName"]],

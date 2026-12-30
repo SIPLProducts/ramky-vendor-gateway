@@ -120,3 +120,26 @@ test('invalid field and comparison version cannot acknowledge a field', async ()
   expect((await acknowledgeField({ expectedUpdatedAt: 'bad' })).status).toBe(400);
   expect(rpcCalls).toHaveLength(0);
 });
+
+test('Compare saves SAP idnum in snapshot without changing either issued submission reference', async () => {
+  record.reference_number = record.existing_vendor_ref_number = 'E00002';
+  fresh.raw = {idnum:'20260717002',idnum2:'UDYAM-AP-08-0004984'};
+  const result = await (await invoke()).json();
+  expect(writes[0].value.current_sap_snapshot.sap_reference_number).toBe('20260717002');
+  expect(writes[0].value.reference_number).toBeUndefined();
+  expect(writes[0].value.existing_vendor_ref_number).toBeUndefined();
+  expect(result.revalidation.existing_vendor_ref_number).toBe('E00002');
+  record = result.revalidation;
+  const saved = await (await invoke('detail')).json();
+  expect(saved.revalidation.current_sap_snapshot.sap_reference_number).toBe('20260717002');
+});
+test('Compare with no SAP idnum stores no invented reference', async () => {
+  fresh.raw = {idnum2:'UDYAM-AP-08-0004984'};
+  const result = await (await invoke()).json();
+  expect(result.revalidation.current_sap_snapshot.sap_reference_number).toBeNull();
+});
+test('explicit SAP refresh also preserves the detail reference', async () => {
+  fresh.raw = {idnum:'20260717002'};
+  const result = await (await invoke('refresh_sap')).json();
+  expect(result.revalidation.current_sap_snapshot.sap_reference_number).toBe('20260717002');
+});

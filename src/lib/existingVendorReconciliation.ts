@@ -19,11 +19,16 @@ export interface Revalidation {
   id: string; approval_mode?: 'direct_reconciliation' | 'standard_approval'; vendor_name?: string; sap_vendor_code?: string; bp_number?: string; status: string;
   updated_at?: string; acknowledged_at?: string | null; acknowledged_by?: string | null; acknowledgement_remark?: string | null; acknowledged_snapshot?: string | null; dms_synced_at?: string | null; verification_status?: string; overall_status?: string;
   field_acknowledgements?: Partial<Record<ReviewField, FieldAcknowledgement>>;
-  reference_number?: string | null; existing_vendor_ref_number?: string | null; buyer_company?: string | null; invited_by_name?: string | null;
+  reference_number?: string | null; sap_reference_number?: string | null; existing_vendor_ref_number?: string | null; buyer_company?: string | null; invited_by_name?: string | null;
   invited_by_email?: string | null; gstin?: string | null; location?: string | null;
   sap_master_snapshot: Values; current_sap_snapshot: Values; vendor_submitted_data: Values;
   kyc_api_results: Record<string, any>;
   reconciliation_decisions: Partial<Record<CoreField, Decision>>; clarification_fields?: string[];
+}
+
+export function sapComparisonReference(record: Revalidation): string {
+  const value = record.sap_reference_number ?? record.current_sap_snapshot?.sap_reference_number;
+  return typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
 }
 
 const PATHS: Record<ReviewField, string[][]> = {

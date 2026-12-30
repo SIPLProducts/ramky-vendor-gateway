@@ -1,7 +1,7 @@
 import { existingVendorPauseResponse } from "../_shared/existing-vendor-availability.ts";
 import { requireAuthenticatedUser, authErrorResponse } from "../_shared/auth.ts";
 import { corsHeaders, json, adminClient, requireScreen, hasScreen, lookupSapVendorMaster, addExistingVendorEvent, existingCallerClient } from "../_shared/existing-vendor.ts";
-import { RECONCILIATION_FIELDS, unresolvedReconciliationFields, sapComparisonChanged } from "../_shared/existing-vendor-reconciliation.ts";
+import { RECONCILIATION_FIELDS, unresolvedReconciliationFields, sapComparisonChanged, withSapComparisonReference } from "../_shared/existing-vendor-reconciliation.ts";
 import { readInBatches } from "../_shared/batched-query.ts";
 import { existingQueueDisplay, mergeExistingComments } from "../_shared/existing-vendor-queue.ts";
 
@@ -71,6 +71,7 @@ Deno.serve(async (req) => {
           existing_vendor_name: item.existing_vendor_name,
           company_code: item.company_code,
           reference_number: item.reference_number,
+          sap_reference_number: item.current_sap_snapshot?.sap_reference_number ?? null,
           existing_vendor_ref_number: item.existing_vendor_ref_number,
           approval_mode: item.approval_mode,
           status: item.status,
@@ -121,6 +122,7 @@ Deno.serve(async (req) => {
       if (action === "compare") {
         const result = await lookupSapVendorMaster(admin, revalidation.tenant_id, revalidation.sap_vendor_code, true, "detail");
         if (result.cached) throw new Error("Live SAP details are unavailable. Configure Existing Vendor Details and retry; cached data is not a fresh comparison.");
+        result.record = withSapComparisonReference(result.record);
         const editable = ["reconciliation_pending", "under_review"].includes(revalidation.status);
         decisionsReset = editable && sapComparisonChanged(revalidation.current_sap_snapshot, result.record);
         if (editable) {
@@ -155,6 +157,8 @@ Deno.serve(async (req) => {
 
     if (action === "refresh_sap") {
       const result = await lookupSapVendorMaster(admin, revalidation.tenant_id, revalidation.sap_vendor_code, true, "detail");
+      if (result.cached) throw new Error("Live SAP details are unavailable. Configure Existing Vendor Details and retry; cached data is not a fresh comparison.");
+      result.record = withSapComparisonReference(result.record);
       const { data: updated, error: updateError } = await admin.from("existing_vendor_revalidations").update({ current_sap_snapshot: result.record, reconciliation_decisions: {}, updated_by: auth.userId }).eq("id", id).select("*").single();
       if (updateError) throw new Error(updateError.message);
       await addExistingVendorEvent(admin, id, "sap_snapshot_refreshed", auth.userId);
