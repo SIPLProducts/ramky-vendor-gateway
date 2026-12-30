@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Add the SAP-style Vendor DMS result popup and send clean original filenames without storage UUID prefixes. Passed 55 focused Bun tests, 4 real Deno transport tests, Deno compilation and controlled Chromium success/error/retry/completion popup checks at desktop/mobile sizes. Stored files and confirmation paths unchanged; New Vendor sender unchanged. No real SAP uploads or existing SAP renames performed; Quality/Production rollout awaits self-hosted access.
+
 - [x] Unlock Existing Vendor DMS after all nineteen fields and overall acknowledgement without a separate Reconciled transition. Passed 50 focused tests covering eligibility, blocked approvals, partial/final sync and queue completion; real signed-in Chromium check enabled Sync for 20261216001 after document selection and blocked it when selection cleared, without sending documents. Build OK; sync function deployed. Real SAP upload and self-hosted rollout remain unverified.
 
 - [x] Enable selected Existing Vendor DMS uploads using the existing API with separate Process B persistence and strict all-current-file completion. Passed 57 focused regression tests, 4 real Deno transport tests, real Deno startup/CORS and controlled Chromium checks for selection-only, failed retry, partial/final sync, queue removal and saved preview. Function deployed; real SAP document upload and self-hosted Quality/Production rollout await an approved test and server access.

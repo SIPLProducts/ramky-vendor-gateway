@@ -27,7 +27,7 @@ mock.module('../_shared/existing-vendor.ts', () => ({
   addExistingVendorEvent: async (_admin: any, _id: string, action: string, _user: string, payload: any) => { if (failEvent) throw new Error('Event save failed'); events.push({ action, created_at: '2026-12-30T01:00:00.000Z', details: payload.details }); },
 }));
 mock.module('./transport.ts', () => ({
-  toDmsPath: (path: string) => 'C:/Users/ADMIN/OneDrive/Desktop/' + path.split('/').slice(1).join('/'),
+  toDmsPath: (path: string) => 'C:/Users/ADMIN/OneDrive/Desktop/' + path,
   uploadDmsBatch: async (_admin: any, payload: any) => { payloads.push(payload); if (failUpload) throw new Error('SAP rejected upload'); return { message: 'Document Created', rows: [{ MSGTYP: 'S' }] }; },
 }));
 (globalThis as any).Deno = { serve: (value: any) => { handler = value; } };
@@ -45,6 +45,18 @@ test('empty, duplicate, foreign or previous selections are rejected', async () =
 test('stale review and untrusted SAP/file payloads rejected', async () => { expect((await invoke([d1], { expectedUpdatedAt: '2026-12-29T00:00:00.000Z' })).status).toBe(409); expect((await invoke([d1], { BP_LIFNR: 'evil' })).status).toBe(400); expect(payloads).toHaveLength(0); });
 test('only selected document is sent in exact SAP batch, partial sync stays pending', async () => { const result = await (await invoke()).json(); expect(result.success).toBe(true); expect(result.completed).toBe(false); expect(payloads).toEqual([{ BP_LIFNR: '1017580', FILE_UPLOAD: [{ FILE: 'cGRm', FILE_PATH: 'C:/Users/ADMIN/OneDrive/Desktop/0.pdf', FILE_NAME: '0.pdf' }] }]); expect(events[0].details.documents).toEqual([{ id: d1, file_path: `${id}/0.pdf`, success: true }]); expect(writes).toHaveLength(0); });
 test('last selected current document completes using saved confirmations, no reupload', async () => { await invoke(); expect((await (await invoke([d1])).json()).documentCount).toBe(0); const result = await (await invoke([d2])).json(); expect(result.completed).toBe(true); expect(payloads).toHaveLength(2); expect(writes[0].table).toBe('existing_vendor_revalidations'); expect(writes[0].value.status).toBe('completed'); });
+test('SAP path uses clean name while confirmation keeps the original storage path', async () => {
+  const storagePath = `${id}/5fb48481-d43f-4f8b-bcb0-709fa0aa6a2a-JJMA _ Cheque.pdf`;
+  docs[0].file_path = storagePath; docs[0].file_name = 'JJMA _ Cheque.pdf';
+  const result = await (await invoke()).json();
+  expect(payloads[0].FILE_UPLOAD[0].FILE_PATH).toBe('C:/Users/ADMIN/OneDrive/Desktop/JJMA _ Cheque.pdf');
+  expect(payloads[0].FILE_UPLOAD[0].FILE_NAME).toBe('JJMA _ Cheque.pdf');
+  expect(events[0].details.documents[0].file_path).toBe(storagePath);
+  expect(result.documents).toEqual([{ fileName: 'JJMA _ Cheque.pdf' }]);
+  expect(result.sapRows).toEqual([{ MSGTYP: 'S' }]);
+  expect((await (await invoke()).json()).documentCount).toBe(0);
+  expect(payloads).toHaveLength(1);
+});
 test('old path confirmation never completes new version', async () => { events = [{ action: 'dms_sync_completed', created_at: '2026-12-30T01:00:00.000Z', details: { documents: [{ id: d2, file_path: 'old.pdf', success: true }] } }]; expect((await (await invoke()).json()).completed).toBe(false); });
 test('missing file or SAP failure preserves statuses and confirmations', async () => { failDownload = true; expect((await invoke()).status).toBe(400); expect(payloads).toHaveLength(0); failDownload = false; failUpload = true; expect((await invoke()).status).toBe(400); expect(writes).toHaveLength(0); expect(events).toHaveLength(0); });
 test('changed review after upload cannot complete, reports SAP check before retry', async () => { changed = true; const res = await invoke([d1,d2]); expect(res.status).toBe(400); expect((await res.json()).error).toContain('Check SAP before retrying'); expect(writes).toHaveLength(0); });

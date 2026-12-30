@@ -256,6 +256,8 @@ function VendorDms({ record, onSynced, documents, events, syncedAt, refreshing, 
   const [preview, setPreview] = useState<{ document: Document; blob: Blob; url: string } | null>(null);
   const sendingRef = useRef(false);
   const [resultMessage, setResultMessage] = useState('');
+  const [dmsResult, setDmsResult] = useState<{ success: boolean; message: string; completed?: boolean; documentCount?: number; sapRows?: Record<string, unknown>[]; documents?: { fileName: string }[] } | null>(null);
+  const [showDmsResult, setShowDmsResult] = useState(false);
   const sync = useMutation({ mutationFn: async () => {
     const { data, error: invokeError } = await supabase.functions.invoke('sync-existing-vendor-dms', { body: { id: record.id, documentIds: selectedIds, expectedUpdatedAt: record.updated_at } });
     let response = data;
@@ -277,9 +279,14 @@ function VendorDms({ record, onSynced, documents, events, syncedAt, refreshing, 
     try {
       const result = await sync.mutateAsync();
       setResultMessage(result.message || 'SAP confirmed the selected documents.');
+      setDmsResult({ ...result, message: result.message || 'SAP confirmed the selected documents.' });
+      setShowDmsResult(true);
       setSelected([]);
       try { await onSynced(); } catch { setError('Upload confirmed, but the saved review could not be refreshed. Refresh the page before sending again.'); }
-    } catch (failure) { setError(failure instanceof Error ? failure.message : 'DMS sync failed.'); }
+    } catch (failure) {
+      const message = failure instanceof Error ? failure.message : 'DMS sync failed.';
+      setError(message); setDmsResult({ success: false, message }); setShowDmsResult(true);
+    }
     finally { sendingRef.current = false; }
   }
   async function view(doc: Document) {
@@ -312,6 +319,15 @@ function VendorDms({ record, onSynced, documents, events, syncedAt, refreshing, 
       <TableCell><div className="flex gap-2"><CompactActionButton label="View" disabled={busy} aria-label={`View ${doc.file_name || doc.id}`} onClick={() => void view(doc)}><Eye className="h-4 w-4" /></CompactActionButton><CompactActionButton label="Download" disabled={busy} aria-label={`Download ${doc.file_name || doc.id}`} onClick={() => void download(doc)}><Download className="h-4 w-4" /></CompactActionButton></div></TableCell>
     </TableRow>)}</TableBody></Table></div>}</PaginatedRecords>}
     <p className="text-xs text-muted-foreground">Authorized download links expire after 60 seconds. Per-file Synced requires confirmation for that file version; older overall sync results remain unchanged.</p>
+    <Dialog open={showDmsResult} onOpenChange={setShowDmsResult}><DialogContent className="existing-vendor-compact max-w-2xl max-h-[85vh] overflow-y-auto"><DialogHeader><DialogTitle>DMS Sync Result</DialogTitle><DialogDescription>{dmsResult?.message}</DialogDescription></DialogHeader>
+      <div className="space-y-3 text-sm">
+        <div className="flex items-center justify-between gap-2"><span className="font-medium">{record.vendor_name || 'Existing Vendor'}</span><Badge variant={dmsResult?.success ? 'default' : 'destructive'}>{dmsResult?.success ? 'Success' : 'Failed'}</Badge></div>
+        <p>SAP Vendor Code: {record.sap_vendor_code || '—'}{typeof dmsResult?.documentCount === 'number' && <> · Uploaded: {dmsResult.documentCount}</>}</p>
+        {dmsResult?.success && <p>{dmsResult.completed ? 'Review Completed' : 'Other current documents remain Pending.'}</p>}
+        {!!dmsResult?.documents?.length && <ul className="list-disc pl-5">{dmsResult.documents.map((doc, index) => <li key={index} className="break-words">{doc.fileName}</li>)}</ul>}
+        {(dmsResult?.sapRows || []).map((row, index) => <div key={index} className="rounded-md border bg-muted/30 p-3 grid grid-cols-2 gap-2">{[['MSGTYP', 'Type'], ['ERDAT', 'Date'], ['UZEIT', 'Time'], ['UNAME', 'User'], ['MSG', 'SAP MSG'], ['LONG_MSG', 'Details']].map(([key, label]) => row[key] != null && row[key] !== '' ? <p key={key} className={['MSG', 'LONG_MSG'].includes(key) ? 'col-span-2 break-words' : 'break-words'}><span className="text-muted-foreground">{label}: </span>{String(row[key])}</p> : null)}</div>)}
+      </div><div className="flex justify-end"><Button data-existing-action="sync" onClick={() => setShowDmsResult(false)}>Done</Button></div>
+    </DialogContent></Dialog>
     <Dialog open={!!preview} onOpenChange={open => { if (!open) setPreview(null); }}><DialogContent className="existing-vendor-compact max-w-4xl max-h-[90vh] overflow-y-auto"><DialogHeader><DialogTitle>{preview?.document.file_name || 'Document Preview'}</DialogTitle><DialogDescription>Private Existing Vendor document preview.</DialogDescription></DialogHeader>{preview && (preview.document.mime_type?.startsWith('image/') ? <ImagePreview src={preview.url} alt={preview.document.file_name || 'Vendor Document'} /> : preview.document.mime_type === 'application/pdf' ? <PdfPreview blob={preview.blob} /> : <p>Preview not available for this file type. Use Download to view the file.</p>)}</DialogContent></Dialog>
   </CardContent></Card>;
 }

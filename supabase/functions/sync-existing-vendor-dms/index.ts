@@ -3,6 +3,7 @@ import { existingVendorPauseResponse } from "../_shared/existing-vendor-availabi
 import { requireAuthenticatedUser, authErrorResponse } from "../_shared/auth.ts";
 import { corsHeaders, json, adminClient, requireScreen, addExistingVendorEvent } from "../_shared/existing-vendor.ts";
 import { toDmsPath, uploadDmsBatch } from "./transport.ts";
+import { dmsFileName } from "./filename.ts";
 
 const Body = z.object({
   id: z.string().uuid(),
@@ -65,7 +66,8 @@ Deno.serve(async (req) => {
     for (const doc of pending) {
       const { data: blob, error: downloadError } = await admin.storage.from("existing-vendor-documents").download(doc.file_path);
       if (downloadError || !blob || !blob.size) throw new Error(`Could not read ${doc.file_name || "selected document"}. No documents were sent.`);
-      FILE_UPLOAD.push({ FILE: bytesToBase64(new Uint8Array(await blob.arrayBuffer())), FILE_PATH: toDmsPath(doc.file_path), FILE_NAME: doc.file_name || "document" });
+      const fileName = dmsFileName(doc.file_name, doc.file_path);
+      FILE_UPLOAD.push({ FILE: bytesToBase64(new Uint8Array(await blob.arrayBuffer())), FILE_PATH: toDmsPath(fileName), FILE_NAME: fileName });
     }
     // Reject stale selections before starting an external upload.
     const before = await readPages(admin, "existing_vendor_documents", id, true);
@@ -95,7 +97,7 @@ Deno.serve(async (req) => {
       if (saveError || !saved) throw new Error("The portal could not save the overall DMS status.");
       await addExistingVendorEvent(admin, id, "dms_review_completed", auth.userId, { fromStatus: record.status, toStatus: "completed", details: { document_count: currentDocs.length } });
     }
-    return json({ success: true, completed, documentCount: pending.length, message: completed ? "All current documents are confirmed. Existing Vendor review completed." : `${message} Other current documents remain Pending.` });
+    return json({ success: true, completed, documentCount: pending.length, sapRows: rows, documents: FILE_UPLOAD.map(file => ({ fileName: file.FILE_NAME })), message: completed ? "All current documents are confirmed. Existing Vendor review completed." : `${message} Other current documents remain Pending.` });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Existing-vendor DMS synchronization failed.";
     return json({ error: sapConfirmed ? `SAP confirmed the upload, but the portal could not finish saving it. Check SAP before retrying. ${message}` : message }, 400);
