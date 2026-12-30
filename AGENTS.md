@@ -36,3 +36,5 @@
 - Allocate Existing Vendor references from a separate first-submission sequence and keep acknowledgement separate from KYC, reconciliation and SAP/DMS state; identifiers and reviewer receipts must never change New Vendor numbering or grant update authority.
 
 - Gate Existing Vendor completion on all nineteen field acknowledgements plus overall review and confirmed DMS; keep field receipts, KYC, SAP reconciliation and document sync as separate facts.
+
+- Reuse the shared strict DMS response assessor for both vendor processes, while Existing Vendor uploads use selected Process B files and the existing middleware contract; separate persistence prevents New Vendor state changes.

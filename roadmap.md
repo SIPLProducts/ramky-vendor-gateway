@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Enable selected Existing Vendor DMS uploads using the existing API with separate Process B persistence and strict all-current-file completion. Passed 57 focused regression tests, 4 real Deno transport tests, real Deno startup/CORS and controlled Chromium checks for selection-only, failed retry, partial/final sync, queue removal and saved preview. Function deployed; real SAP document upload and self-hosted Quality/Production rollout await an approved test and server access.
+
 - [x] Add branded All Existing Vendor Excel export with one row per vendor, paired saved SAP/submitted values, full filtered pagination and access-safe reads. Verified 11 fictional records across capped pages, completed record retention, filters, denied/empty feedback, embedded Ramky logo, gradients, status fills, masking, text identifiers and frozen headers/identity columns; inspected LibreOffice-rendered workbook sections. Real Quality/Production rollout awaits self-hosted access.
 
 - [x] Refine Existing Vendor font weights and move long section instructions onto white surfaces. Passed 31 focused tests and controlled Chromium queue/review/DMS/saved-preview checks at 943/1084/1280px, 400 help text, 500 section/table headings, sidebar font equality and help-text contrast. Saved review rules unchanged; fictional records only.

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -197,7 +197,7 @@ export function ExistingVendorReviewWorkbench({ id, readOnly = false }: { id: st
       </>}
     </CardContent></Card>
       </TabsContent>
-      <TabsContent value="dms" forceMount className="data-[state=inactive]:hidden"><VendorDms documents={documents} events={events} syncedAt={r.dms_synced_at} refreshing={query.isFetching} readOnly={readOnly} /></TabsContent>
+      <TabsContent value="dms" forceMount className="data-[state=inactive]:hidden"><VendorDms record={r} onSynced={async () => { const detail = await request<Detail>('detail', { id }); client.setQueryData<Detail>(['existing-vendor-reconciliation', 'compare', id], previous => ({ ...detail, sapFetchedAt: previous?.sapFetchedAt })); await client.invalidateQueries({ queryKey: ['existing-vendor-reconciliation', 'list'] }); await client.invalidateQueries({ queryKey: ['all-existing-vendors'] }); }} documents={documents} events={events} syncedAt={r.dms_synced_at} refreshing={query.isFetching} readOnly={readOnly} /></TabsContent>
     </Tabs>
   </section>;
 }
@@ -249,16 +249,40 @@ function SapAdditionalDetails({ record, busy, editable, readOnly = false, onAckn
   })}</TableBody></Table></div></CardContent></Card>;
 }
 
-function VendorDms({ documents, events, syncedAt, refreshing, readOnly = false }: { documents: Document[]; events: Event[]; syncedAt?: string | null; refreshing: boolean; readOnly?: boolean }) {
+function VendorDms({ record, onSynced, documents, events, syncedAt, refreshing, readOnly = false }: { record: Revalidation; onSynced: () => Promise<void>; documents: Document[]; events: Event[]; syncedAt?: string | null; refreshing: boolean; readOnly?: boolean }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [preview, setPreview] = useState<{ document: Document; blob: Blob; url: string } | null>(null);
+  const sendingRef = useRef(false);
+  const [resultMessage, setResultMessage] = useState('');
+  const sync = useMutation({ mutationFn: async () => {
+    const { data, error: invokeError } = await supabase.functions.invoke('sync-existing-vendor-dms', { body: { id: record.id, documentIds: selectedIds, expectedUpdatedAt: record.updated_at } });
+    let response = data;
+    if (invokeError && !response) { try { response = await (invokeError as any).context?.clone?.().json(); } catch { /* safe fallback */ } }
+    if (invokeError || !response || response.error || response.success !== true) throw new Error(response?.error || invokeError?.message || 'DMS sync was not confirmed. Try again.');
+    return response;
+  } });
   const eligible = eligibleDocumentIds(documents);
   const eligibleKey = eligible.join('|');
   const selectedIds = retainEligibleSelections(selected, eligible);
   useEffect(() => { setSelected(previous => retainEligibleSelections(previous, eligibleKey.split('|'))); }, [eligibleKey]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
+  const dataVerified = dataVerificationStatus(record) === 'Verified';
+  const canSync = dataVerified && ['reconciled', 'synced_to_sap'].includes(record.status) && !!record.updated_at;
+  const locked = refreshing || busy || sync.isPending;
+  const disabledReason = syncedAt && record.status === 'completed' ? 'All current documents have a saved completed DMS sync.' : !canSync ? 'Complete vendor data acknowledgement before syncing documents.' : !eligible.length ? 'No current documents are available.' : !selectedIds.length ? 'Select current documents to sync.' : 'Only selected current documents will be sent to SAP.';
+  async function sendSelected() {
+    if (readOnly || !canSync || locked || !selectedIds.length || sendingRef.current) return;
+    sendingRef.current = true; setError(''); setResultMessage('');
+    try {
+      const result = await sync.mutateAsync();
+      setResultMessage(result.message || 'SAP confirmed the selected documents.');
+      setSelected([]);
+      try { await onSynced(); } catch { setError('Upload confirmed, but the saved review could not be refreshed. Refresh the page before sending again.'); }
+    } catch (failure) { setError(failure instanceof Error ? failure.message : 'DMS sync failed.'); }
+    finally { sendingRef.current = false; }
+  }
   async function view(doc: Document) {
     setBusy(true); setError('');
     try {
@@ -275,15 +299,15 @@ function VendorDms({ documents, events, syncedAt, refreshing, readOnly = false }
       const anchor = document.createElement('a'); anchor.href = data.signedUrl; anchor.rel = 'noopener noreferrer'; document.body.appendChild(anchor); anchor.click(); anchor.remove();
     } catch { setError('Download unavailable. Check your document access and try again.'); } finally { setBusy(false); }
   }
-  return <Card><CardHeader className="existing-vendor-card-header"><CardTitle>Vendor DMS <Badge variant="outline">{syncedAt ? 'Synced' : 'Pending'}</Badge></CardTitle></CardHeader><CardContent className="space-y-3"><p className="existing-vendor-help">{readOnly ? 'Saved documents and synchronization results. ' : 'Select current documents for a future DMS sync. '}{syncedAt ? 'The badge shows the recorded overall sync; per-file statuses below apply to each file version.' : 'Documents remain Pending until SAP confirms their sync.'} Previous versions remain available for viewing and download.</p>
+  return <Card><CardHeader className="existing-vendor-card-header"><CardTitle>Vendor DMS <Badge variant="outline">{syncedAt ? 'Synced' : 'Pending'}</Badge></CardTitle></CardHeader><CardContent className="space-y-3"><p className="existing-vendor-help">{readOnly ? 'Saved documents and synchronization results. ' : 'Select current documents and click Sync Selected Documents to send them to SAP. '}{syncedAt ? 'The badge shows the recorded overall sync; per-file statuses below apply to each file version.' : 'Documents remain Pending until SAP confirms their sync.'} Previous versions remain available for viewing and download.</p>
     {!readOnly && <>
-    <div className="rounded-lg border bg-muted/30 p-4 space-y-2"><p className="font-medium">DMS API integration pending</p><p className="text-sm text-muted-foreground">Sending will be enabled after the DMS API details are provided. Selecting documents does not call SAP or change sync status.</p></div>
-    <div className="flex flex-wrap items-center gap-4"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={eligible.length > 0 && selectedIds.length === eligible.length} disabled={!eligible.length || refreshing} onChange={e => setSelected(e.target.checked ? eligible : [])} />Select All Current Documents</label><Button data-existing-action="clear" variant="outline" disabled={!selectedIds.length || refreshing} onClick={() => setSelected([])}>Clear Selection</Button><p role="status" className="text-sm font-medium">{selectedIds.length} of {eligible.length} current documents selected</p><Button data-existing-action="sync" disabled aria-describedby="dms-pending-reason">Sync Selected Documents</Button></div>
-    <p id="dms-pending-reason" className="text-xs text-muted-foreground">DMS API integration pending. No documents have been sent by these controls.</p>
+    <div className="flex flex-wrap items-center gap-4"><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={eligible.length > 0 && selectedIds.length === eligible.length} disabled={!eligible.length || locked} onChange={e => setSelected(e.target.checked ? eligible : [])} />Select All Current Documents</label><Button data-existing-action="clear" variant="outline" disabled={!selectedIds.length || locked} onClick={() => setSelected([])}>Clear Selection</Button><p role="status" className="text-sm font-medium">{selectedIds.length} of {eligible.length} current documents selected</p><Button data-existing-action="sync" disabled={!canSync || !selectedIds.length || locked} onClick={() => void sendSelected()} aria-describedby="dms-pending-reason">{sync.isPending ? 'Syncing Documents…' : 'Sync Selected Documents'}</Button></div>
+    <p id="dms-pending-reason" className="text-xs text-muted-foreground">{disabledReason} Selecting checkboxes alone never sends documents. Confirmed versions are not sent again.</p>
     </>}
+    {resultMessage && <p role="status">{resultMessage}</p>}
     {error && <p role="alert" className="text-destructive">{error}</p>}
     {!documents.length ? <p>No Documents Available.</p> : <PaginatedRecords items={documents}>{page => <div className="overflow-x-auto"><Table><TableHeader><TableRow>{[...(!readOnly ? ['Select'] : []), 'Document Type', 'File Name', 'Uploaded', 'Version', 'DMS Status', 'Actions'].map(label => <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader><TableBody>{page.map(doc => <TableRow key={doc.id}>
-      {!readOnly && <TableCell><input type="checkbox" aria-label={`Select ${doc.file_name || doc.id}`} checked={selectedIds.includes(doc.id)} disabled={doc.is_current !== true || refreshing} onChange={e => setSelected(previous => e.target.checked ? [...new Set([...previous, doc.id])] : previous.filter(id => id !== doc.id))} /></TableCell>}
+      {!readOnly && <TableCell><input type="checkbox" aria-label={`Select ${doc.file_name || doc.id}`} checked={selectedIds.includes(doc.id)} disabled={doc.is_current !== true || locked} onChange={e => setSelected(previous => e.target.checked ? [...new Set([...previous, doc.id])] : previous.filter(id => id !== doc.id))} /></TableCell>}
       <TableCell>{humanize(doc.document_type)}</TableCell><TableCell className="existing-vendor-value-cell">{doc.file_name || 'Unnamed Document'}</TableCell><TableCell>{doc.uploaded_at && !Number.isNaN(Date.parse(doc.uploaded_at)) ? formatDateTime(doc.uploaded_at) : '—'}</TableCell><TableCell><Badge variant="outline">{doc.is_current === true ? 'Current' : doc.is_current === false ? 'Previous' : 'Unconfirmed'}</Badge></TableCell>
       <TableCell><Badge variant="outline">{documentSyncStatus(doc, events)}</Badge></TableCell>
       <TableCell><div className="flex gap-2"><CompactActionButton label="View" disabled={busy} aria-label={`View ${doc.file_name || doc.id}`} onClick={() => void view(doc)}><Eye className="h-4 w-4" /></CompactActionButton><CompactActionButton label="Download" disabled={busy} aria-label={`Download ${doc.file_name || doc.id}`} onClick={() => void download(doc)}><Download className="h-4 w-4" /></CompactActionButton></div></TableCell>

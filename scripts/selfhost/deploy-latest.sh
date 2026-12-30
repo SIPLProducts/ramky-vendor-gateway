@@ -361,6 +361,9 @@ if [[ $SKIP_FN -eq 0 && -d "$SOURCE_DIR/supabase/functions" ]]; then
   verify_function_entrypoint "manage-existing-vendor-reconciliation"
   verify_function_entrypoint "sync-existing-vendor-sap"
   verify_function_entrypoint "sync-existing-vendor-dms"
+  for DMS_HELPER in "sync-existing-vendor-dms/transport.ts" "_shared/dms-response.ts"; do
+    [[ -f "$FN_DST/$DMS_HELPER" ]] || { echo "ERROR: required DMS helper missing: $DMS_HELPER" >&2; exit 1; }
+  done
   echo ">> Verifying password-reset direct portal link guard"
   grep -q "password-reset-direct-portal-v2" "$FN_DST/send-password-reset/index.ts" \
     && echo "   password-reset direct portal link guard found" \
