@@ -5,7 +5,7 @@ import { RECONCILIATION_FIELDS, unresolvedReconciliationFields, sapComparisonCha
 import { readInBatches } from "../_shared/batched-query.ts";
 import { existingQueueDisplay, mergeExistingComments } from "../_shared/existing-vendor-queue.ts";
 
-const queueStatuses = ["reconciliation_pending", "under_review", "clarification_pending", "reconciled", "synced_to_sap", "completed"];
+const queueStatuses = ["reconciliation_pending", "under_review", "reconciled", "synced_to_sap", "completed"];
 const secondReviewFields = new Set(["account_number", "ifsc_code"]);
 
 Deno.serve(async (req) => {
@@ -135,7 +135,7 @@ Deno.serve(async (req) => {
           comparisonRecord = updated;
           await addExistingVendorEvent(admin, id, "sap_snapshot_refreshed", auth.userId, { details: { source: "compare", decisions_reset: decisionsReset } });
         } else {
-          // Closed/clarification records can be compared without changing historical decisions.
+          // Closed records can be compared without changing historical decisions.
           comparisonRecord = { ...revalidation, current_sap_snapshot: result.record, ...(sapComparisonChanged(revalidation.current_sap_snapshot, result.record) ? { acknowledged_at: null, acknowledged_by: null, acknowledgement_remark: null, acknowledged_snapshot: null } : {}) };
         }
         sapWarning = decisionsReset ? "SAP comparison values changed. Previous decisions were cleared and must be reviewed again." : undefined;
@@ -186,14 +186,6 @@ Deno.serve(async (req) => {
       return json({ success: true, decisions });
     }
 
-    if (action === "clarify") {
-      const fields = Array.isArray(body.fields) ? body.fields.map(String).filter((f: string) => (RECONCILIATION_FIELDS as readonly string[]).includes(f)) : [];
-      const comments = String(body.comments || "").trim();
-      if (!fields.length || !comments) return json({ error: "Select at least one field and enter clarification comments." }, 400);
-      await admin.from("existing_vendor_revalidations").update({ status: "clarification_pending", clarification_fields: fields, clarification_comments: comments, updated_by: auth.userId }).eq("id", id);
-      await addExistingVendorEvent(admin, id, "clarification_requested", auth.userId, { fromStatus: revalidation.status, toStatus: "clarification_pending", comments, details: { fields } });
-      return json({ success: true });
-    }
 
     if (action === "reconcile") {
       const comments = String(body.comments || "").trim();

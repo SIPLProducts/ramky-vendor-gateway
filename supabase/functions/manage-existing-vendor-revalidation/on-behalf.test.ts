@@ -52,3 +52,10 @@ test('direct reconciliation does not create approval queue', async () => {
  expect(updates.existing_vendor_revalidations.status).toBe('reconciliation_pending');
  expect(updates.existing_vendor_revalidations.current_stage).toBeNull();
 });
+
+test('retired clarification status does not reopen submitted vendor editing', async () => {
+ status = 'clarification_pending';
+ expect((await invoke('save')).status).toBe(409);
+ expect((await invoke('submit', ready)).status).toBe(409);
+ status = 'draft';
+});

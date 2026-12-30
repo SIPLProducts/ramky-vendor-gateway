@@ -143,3 +143,8 @@ test('explicit SAP refresh also preserves the detail reference', async () => {
   const result = await (await invoke('refresh_sap')).json();
   expect(result.revalidation.current_sap_snapshot.sap_reference_number).toBe('20260717002');
 });
+
+test('retired clarification action cannot change any record or call SAP', async () => {
+  expect((await invoke('clarify')).status).toBe(400);
+  expect(writes).toHaveLength(0); expect(calls).toHaveLength(0);
+});

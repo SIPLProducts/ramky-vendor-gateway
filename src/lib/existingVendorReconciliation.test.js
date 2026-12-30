@@ -72,12 +72,12 @@ describe('Existing Vendor Comparison', () => {
       expect(compareField(r, field).resolved).toBe(true);
     }
   });
-  test('clarification blocks stale decisions and terminal records cannot reconcile', () => {
+  test('retired clarification fields do not block reviews, but terminal records cannot reconcile', () => {
     const r = base();
     for (const field of FIELDS) r.reconciliation_decisions[field] = { decision: 'retain_sap' };
     expect(reconciliationReadiness(r).ready).toBe(true);
-    r.clarification_fields = ['pan']; expect(compareField(r, 'pan').result).toBe('clarification_requested');
-    expect(reconciliationReadiness(r).ready).toBe(false);
+    r.clarification_fields = ['pan']; expect(compareField(r, 'pan').result).not.toBe('clarification_requested');
+    expect(reconciliationReadiness(r).ready).toBe(true);
     r.clarification_fields = []; r.status = 'completed'; expect(reconciliationReadiness(r).ready).toBe(false);
   });
   test('reads shared-form values and their KYC verification payloads', () => {

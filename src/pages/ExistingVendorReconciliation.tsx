@@ -25,7 +25,7 @@ import { CompactActionButton, CompactName } from '@/components/existing-vendor/C
 type Document = { id: string; document_type: string; file_path: string; file_name?: string; mime_type?: string; uploaded_at?: string; is_current?: boolean };
 type Event = { id: string; action: string; created_at: string; from_status?: string; to_status?: string; details?: any };
 type Detail = { acknowledgedByName?: string; revalidation: Revalidation; documents: Document[]; events: Event[]; sapFetchedAt?: string; sapWarning?: string };
-type Action = 'acknowledge' | 'acknowledge_field' | 'compare' | 'list' | 'detail' | 'decision' | 'clarify' | 'reconcile' | 'confirm_manual_sync' | 'refresh_sap';
+type Action = 'acknowledge' | 'acknowledge_field' | 'compare' | 'list' | 'detail' | 'decision' | 'reconcile' | 'confirm_manual_sync' | 'refresh_sap';
 async function request<T>(action: Action, payload: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await supabase.functions.invoke('manage-existing-vendor-reconciliation', { body: { action, ...payload } });
   let responseData = data;
@@ -36,7 +36,7 @@ async function request<T>(action: Action, payload: Record<string, unknown> = {})
   return responseData as T;
 }
 const humanize = (value: string) => value.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-const statusLabel = (value: string) => ['invited', 'draft', 'submitted', 'in_approval', 'clarification_pending', 'reconciliation_pending', 'under_review', 'reconciled', 'synced_to_sap', 'completed', 'rejected', 'cancelled'].includes(value) ? humanize(value) : 'Unknown Status';
+const statusLabel = (value: string) => ['invited', 'draft', 'submitted', 'in_approval', 'reconciliation_pending', 'under_review', 'reconciled', 'synced_to_sap', 'completed', 'rejected', 'cancelled'].includes(value) ? humanize(value) : 'Unknown Status';
 function Failure({ retry }: { retry: () => void }) {
   return <div role="alert" className="space-y-2 rounded-md border border-destructive p-4 text-destructive"><p>Unable To Load Records. Your Access May Have Changed Or The Service May Be Unavailable.</p><Button variant="outline" onClick={retry}>Try Again</Button></div>;
 }
@@ -184,7 +184,7 @@ export function ExistingVendorReviewWorkbench({ id, readOnly = false }: { id: st
         </TableRow>;
       })}</TableBody></Table></div>
     </CardContent></Card>
-    {!readOnly && !readiness.editable && <p role="status" className="existing-vendor-review-notice">{r.status === 'clarification_pending' ? 'Acknowledgement is unavailable while vendor clarification is pending. Review can resume when the record returns to Reconciliation Pending or Under Review.' : `Acknowledgement is unavailable in ${statusLabel(r.status)} status. Review is available in Reconciliation Pending or Under Review.`}</p>}
+    {!readOnly && !readiness.editable && <p role="status" className="existing-vendor-review-notice">{`Acknowledgement is unavailable in ${statusLabel(r.status)} status. Review is available in Reconciliation Pending or Under Review.`}</p>}
     <SapAdditionalDetails record={r} busy={busy} editable={!readOnly && readiness.editable} readOnly={readOnly} onAcknowledge={beginFieldAcknowledgement} />
     <Dialog open={!!fieldToAcknowledge} onOpenChange={open => { if (!open && !busy) { setFieldToAcknowledge(null); setFieldRemark(''); } }}><DialogContent className="existing-vendor-compact"><DialogHeader><DialogTitle>Acknowledge {fieldToAcknowledge ? LABELS[fieldToAcknowledge] : 'Field'}</DialogTitle><DialogDescription>{fieldToAcknowledge ? reviewComparison(r, fieldToAcknowledge) : 'Different or Missing Data'} requires a review remark. This records your review only; it does not change SAP or KYC.</DialogDescription></DialogHeader><div className="space-y-3"><label className="block space-y-2"><span>Remark (Required)</span><Textarea value={fieldRemark} onChange={event => setFieldRemark(event.target.value)} maxLength={4000} disabled={busy} placeholder="Enter your review remark" /></label><p className="text-xs text-muted-foreground">Do not include full bank account or IFSC values in remarks.</p><Button data-existing-action="acknowledge" disabled={busy || !fieldRemark.trim()} onClick={submitFieldAcknowledgement}>Acknowledge</Button></div></DialogContent></Dialog>
     <Card><CardHeader className="existing-vendor-card-header"><CardTitle>Acknowledgement</CardTitle></CardHeader><CardContent className="space-y-3">
@@ -236,7 +236,7 @@ function FieldAcknowledgement({ record, field, busy, editable, readOnly = false,
   const acknowledgement = fieldAcknowledgement(record, field);
   if (acknowledgement) return <Badge>Acknowledged</Badge>;
   if (readOnly) return <Badge variant="secondary">Pending</Badge>;
-  return <div className="existing-vendor-ack-action"><Button data-existing-action="acknowledge" size="sm" variant="outline" disabled={busy || !editable} aria-label={`Acknowledge ${LABELS[field]}`} onClick={() => onAcknowledge(field)}>Acknowledge</Button>{!editable && <ReviewInfo label={`Why Acknowledge ${LABELS[field]} is unavailable`} text={record.status === 'clarification_pending' ? 'Vendor clarification is pending. Acknowledgement becomes available when the record returns to Reconciliation Pending or Under Review.' : `This record is in ${statusLabel(record.status)} status. Acknowledgement is available only in Reconciliation Pending or Under Review.`} />}</div>;
+  return <div className="existing-vendor-ack-action"><Button data-existing-action="acknowledge" size="sm" variant="outline" disabled={busy || !editable} aria-label={`Acknowledge ${LABELS[field]}`} onClick={() => onAcknowledge(field)}>Acknowledge</Button>{!editable && <ReviewInfo label={`Why Acknowledge ${LABELS[field]} is unavailable`} text={`This record is in ${statusLabel(record.status)} status. Acknowledgement is available only in Reconciliation Pending or Under Review.`} />}</div>;
 }
 
 function AcknowledgementDetails({ record, field }: { record: Revalidation; field?: ReviewField }) {

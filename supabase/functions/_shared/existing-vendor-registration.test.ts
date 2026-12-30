@@ -1,6 +1,5 @@
-import { assert, assertEquals, assertThrows } from "jsr:@std/assert";
+import { assertEquals } from "jsr:@std/assert";
 import {
-  assertRegistrationClarificationScope,
   existingIdentityFields,
   existingSubmissionError,
 } from "./existing-vendor-registration.ts";
@@ -43,23 +42,4 @@ Deno.test("GST declaration branch requires its saved declaration document", () =
   const form = validForm();
   form.statutory.isGstRegistered = false;
   assertEquals(existingSubmissionError(form, verified, {}, new Set(["pan_card", "msme_certificate", "cancelled_cheque"])), "Upload the GST self-declaration before submission.");
-});
-
-Deno.test("clarification rejects a legal-name change when only bank was reopened", () => {
-  const previous = validForm();
-  const next = validForm();
-  next.organization.legalName = "CHANGED";
-  assertThrows(() => assertRegistrationClarificationScope({
-    status: "clarification_pending", clarification_fields: ["account_number"], vendor_submitted_data: previous,
-  }, next), Error, "not reopened");
-});
-
-Deno.test("clarification permits a reopened bank account change", () => {
-  const previous = validForm();
-  const next = validForm();
-  (next.bank as any).accountNumber = "1234567890";
-  assertRegistrationClarificationScope({
-    status: "clarification_pending", clarification_fields: ["account_number"], vendor_submitted_data: previous,
-  }, next);
-  assert(true);
 });

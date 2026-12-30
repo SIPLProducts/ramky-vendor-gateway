@@ -123,7 +123,7 @@ export function savedKycDisplay(record: Revalidation, field: CoreField | NameDis
   const status = !snapshot && origin !== 'Request input only' && !!value && entry?.verified === true && comparison === 'Matched' ? 'Verified' : 'Pending';
   return { value, source, origin, status, comparison };
 }
-export type Result = 'match' | 'sap_mismatch' | 'change_detected' | 'not_verified' | 'clarification_requested';
+export type Result = 'match' | 'sap_mismatch' | 'change_detected' | 'not_verified';
 export function compareField(record: Revalidation, field: CoreField) {
   const invitation = normalize(field, sourceValue(record.sap_master_snapshot, field));
   const current = normalize(field, sourceValue(record.current_sap_snapshot, field));
@@ -132,13 +132,12 @@ export function compareField(record: Revalidation, field: CoreField) {
   const verified = !!vendor && kyc.verified && normalize(field, kyc.value) === vendor;
   const sapChanged = invitation !== current;
   const vendorChanged = vendor !== current;
-  const clarification = record.clarification_fields?.includes(field) === true;
-  const result: Result = clarification ? 'clarification_requested' : sapChanged ? 'sap_mismatch' : vendorChanged ? 'change_detected' : !verified ? 'not_verified' : 'match';
+  const result: Result = sapChanged ? 'sap_mismatch' : vendorChanged ? 'change_detected' : !verified ? 'not_verified' : 'match';
   const decision = record.reconciliation_decisions?.[field];
   const bank = field === 'account_number' || field === 'ifsc_code';
   const validDecision = decision?.decision === 'retain_sap' || decision?.decision === 'accept_vendor';
   const confirmed = decision?.status === 'confirmed' || (!bank && decision?.decision === 'retain_sap' && decision?.status !== 'rejected' && decision?.status !== 'pending');
-  const resolved = !clarification && (!vendorChanged || (validDecision && confirmed));
+  const resolved = !vendorChanged || (validDecision && confirmed);
   return { field, result, resolved, verified, sapChanged, vendorChanged, decision };
 }
 export function reconciliationReadiness(record: Revalidation) {

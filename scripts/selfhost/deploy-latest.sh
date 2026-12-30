@@ -310,7 +310,7 @@ if [[ $SKIP_MIG -eq 0 && -d "$SOURCE_DIR/supabase/migrations" ]]; then
     exit 1
   fi
 
-  for REVIEW_MIGRATION in 0015_existing_vendor_simple_review_and_references 0016_existing_vendor_review_list_access 0017_existing_vendor_field_acknowledgement_completion 0018_fix_existing_vendor_comparison_paths 0019_existing_vendor_reference_copy; do
+  for REVIEW_MIGRATION in 0015_existing_vendor_simple_review_and_references 0016_existing_vendor_review_list_access 0017_existing_vendor_field_acknowledgement_completion 0018_fix_existing_vendor_comparison_paths 0019_existing_vendor_reference_copy 0020_retire_existing_vendor_clarification; do
     REVIEW_SOURCE="$SOURCE_DIR/drizzle/migrations/$REVIEW_MIGRATION.sql"
     if [[ ! -f "$REVIEW_SOURCE" ]]; then echo "ERROR: required Existing Vendor review migration is missing: $REVIEW_MIGRATION" >&2; exit 1; fi
     case "$REVIEW_MIGRATION" in
@@ -319,6 +319,7 @@ if [[ $SKIP_MIG -eq 0 && -d "$SOURCE_DIR/supabase/migrations" ]]; then
       0017*) REVIEW_STAMP=20261229150000 ;;
       0018*) REVIEW_STAMP=20261229150300 ;;
       0019*) REVIEW_STAMP=20261230130000 ;;
+      0020*) REVIEW_STAMP=20261230140000 ;;
     esac
     cp -f "$REVIEW_SOURCE" "$MIG_DIR/${REVIEW_STAMP}_${REVIEW_MIGRATION#*_}.sql"
   done

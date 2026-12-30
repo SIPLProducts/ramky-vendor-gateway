@@ -3,23 +3,11 @@ import { requireAuthenticatedUser, authErrorResponse } from "../_shared/auth.ts"
 import { corsHeaders, json, adminClient, existingCallerClient, revalidationForVendorToken, revalidationForBuyer, seedExistingVendorApproval, addExistingVendorEvent } from "../_shared/existing-vendor.ts";
 import {
   EXISTING_DOCUMENT_TYPES,
-  assertRegistrationClarificationScope,
-  documentClarificationSection,
   existingIdentityFields,
   existingSubmissionError,
 } from "../_shared/existing-vendor-registration.ts";
 
-const editableStatuses = new Set(["invited", "draft", "clarification_pending"]);
-
-const clarificationSections: Record<string, string[]> = {
-  pan: ["pan", "legal_name"], gst: ["gst", "gstin", "legal_name", "trade_name"],
-  msme: ["msme", "msme_number", "legal_name"], bank: ["bank", "account_number", "ifsc_code", "legal_name"],
-};
-function sectionAllowed(revalidation: any, section: string): boolean {
-  if (revalidation.status !== "clarification_pending") return true;
-  const fields = revalidation.clarification_fields || [];
-  return fields.includes(section) || (clarificationSections[section] || []).some((field) => fields.includes(field));
-}
+const editableStatuses = new Set(["invited", "draft"]);
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -50,7 +38,6 @@ Deno.serve(async (req) => {
       const data = body.data && typeof body.data === "object" && !Array.isArray(body.data) ? body.data : {};
       const results = body.kycResults && typeof body.kycResults === "object" && !Array.isArray(body.kycResults) ? body.kycResults : {};
       if (JSON.stringify(data).length > 500000 || JSON.stringify(results).length > 1000000) return json({ error: "Draft data is too large." }, 413);
-      assertRegistrationClarificationScope(revalidation, data);
       const nextStatus = revalidation.status === "invited" ? "draft" : revalidation.status;
       const { data: updated, error } = await admin.from("existing_vendor_revalidations").update({
         ...(!onBehalfOf ? { vendor_user_id: auth.userId } : {}),
@@ -75,7 +62,6 @@ Deno.serve(async (req) => {
       if (!EXISTING_DOCUMENT_TYPES.has(type) || !fileName || !filePath.startsWith(`${revalidation.id}/${type}/`) || filePath.includes("..")) {
         return json({ error: "Invalid existing-vendor document metadata." }, 400);
       }
-      if (!sectionAllowed(revalidation, documentClarificationSection(type))) return json({ error: `The ${type.replaceAll("_", " ")} document was not reopened for clarification.` }, 403);
       const { data: saved, error } = await admin.from("existing_vendor_documents").insert({
         revalidation_id: revalidation.id,
         document_type: type,
@@ -99,7 +85,6 @@ Deno.serve(async (req) => {
     if (action === "submit") {
       const data = body.data && typeof body.data === "object" && !Array.isArray(body.data) ? body.data : revalidation.vendor_submitted_data;
       const results = body.kycResults && typeof body.kycResults === "object" && !Array.isArray(body.kycResults) ? body.kycResults : revalidation.kyc_api_results;
-      assertRegistrationClarificationScope(revalidation, data);
       const { data: documentRows, error: documentError } = await admin.from("existing_vendor_documents").select("document_type").eq("revalidation_id", revalidation.id).eq("is_current", true);
       if (documentError) throw new Error(documentError.message);
       const documents = new Set((documentRows || []).map((document: any) => String(document.document_type)));
@@ -122,8 +107,6 @@ Deno.serve(async (req) => {
         status,
         current_stage: stage,
         submitted_at: new Date().toISOString(),
-        clarification_fields: [],
-        clarification_comments: null,
         updated_by: auth.userId,
       }).eq("id", revalidation.id).select("*").single();
       if (error) throw new Error(error.message);

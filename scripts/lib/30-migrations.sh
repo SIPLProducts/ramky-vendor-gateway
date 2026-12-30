@@ -15,6 +15,9 @@ REFERENCE_SOURCE="$SOURCE_DIR/drizzle/migrations/0019_existing_vendor_reference_
 MIG_STAGE=$(mktemp -d /tmp/vms-reference-migrations.XXXXXX)
 cp "$MIG_SRC/"*.sql "$MIG_STAGE/"
 cp "$REFERENCE_SOURCE" "$MIG_STAGE/20261230130000_existing_vendor_reference_copy.sql"
+CLARIFICATION_SOURCE="$SOURCE_DIR/drizzle/migrations/0020_retire_existing_vendor_clarification.sql"
+[[ -f "$CLARIFICATION_SOURCE" ]] || { echo "Missing Existing Vendor clarification retirement migration." >&2; exit 1; }
+cp "$CLARIFICATION_SOURCE" "$MIG_STAGE/20261230140000_retire_existing_vendor_clarification.sql"
 MIG_SRC="$MIG_STAGE"
 
 log "Applying SQL migrations from $MIG_SRC"
@@ -40,7 +43,9 @@ for f in $(ls -1 "$MIG_SRC"/*.sql 2>/dev/null | sort); do
   fi
   echo "  applying $fname"
   MIG_ARGS=()
-  [[ "$fname" != "20261230130000_existing_vendor_reference_copy.sql" ]] || MIG_ARGS=(--single-transaction -f -)
+  case "$fname" in
+    20261230130000_existing_vendor_reference_copy.sql|20261230140000_retire_existing_vendor_clarification.sql) MIG_ARGS=(--single-transaction -f -) ;;
+  esac
   if docker compose -f "$BACKEND_DIR/docker-compose.yml" exec -T db \
        psql -U postgres -d postgres -v ON_ERROR_STOP=1 "${MIG_ARGS[@]}" < "$f" >/dev/null; then
     docker compose -f "$BACKEND_DIR/docker-compose.yml" exec -T db \

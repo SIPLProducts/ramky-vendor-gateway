@@ -141,6 +141,13 @@
       "when": 1798616292495,
       "tag": "0019_existing_vendor_reference_copy",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798621774419,
+      "tag": "0020_retire_existing_vendor_clarification",
+      "breakpoints": true
     }
   ]
 }
