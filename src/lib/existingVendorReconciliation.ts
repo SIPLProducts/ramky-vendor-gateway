@@ -179,6 +179,11 @@ export function overallReviewStatus(record: Revalidation): 'Pending Review' | 'P
   if (verified && record.dms_synced_at) return 'Completed';
   return verified ? 'Pending DMS' : 'Pending Review';
 }
+/** Data acknowledgement unlocks DMS without a separate Reconciled transition. */
+export function canSyncVendorDms(record: Revalidation): boolean {
+  return dataVerificationStatus(record) === 'Verified' && !!record.updated_at &&
+    ['reconciliation_pending', 'under_review', 'reconciled', 'synced_to_sap'].includes(record.status);
+}
 export function eligibleDocumentIds(documents: readonly { id: string; is_current?: boolean }[]) {
   return documents.filter(doc => doc.is_current === true).map(doc => doc.id);
 }

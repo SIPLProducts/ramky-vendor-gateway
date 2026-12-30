@@ -50,3 +50,23 @@ test('missing file or SAP failure preserves statuses and confirmations', async (
 test('changed review after upload cannot complete, reports SAP check before retry', async () => { changed = true; const res = await invoke([d1,d2]); expect(res.status).toBe(400); expect((await res.json()).error).toContain('Check SAP before retrying'); expect(writes).toHaveLength(0); });
 test('failed event or completion save does not report success', async () => { failEvent = true; expect((await invoke()).status).toBe(400); failEvent = false; failSave = true; const res = await invoke([d1,d2]); expect(res.status).toBe(400); expect((await res.json()).error).toContain('Check SAP before retrying'); });
 test('historic completed record does not reupload', async () => { record.status = 'completed'; record.dms_synced_at = stamp; const res = await (await invoke()).json(); expect(res.completed).toBe(true); expect(payloads).toHaveLength(0); });
+
+for (const status of ['reconciliation_pending', 'under_review']) {
+  test(`${status} with verified data syncs selected files and completes after all confirmations`, async () => {
+    record.status = status;
+    expect((await (await invoke()).json()).completed).toBe(false);
+    expect(writes).toHaveLength(0);
+    expect((await (await invoke([d2])).json()).completed).toBe(true);
+    expect(writes[0].value.status).toBe('completed');
+  });
+  test(`${status} with incomplete acknowledgement never sends documents`, async () => {
+    record.status = status; verified = false;
+    expect((await invoke()).status).toBe(409); expect(payloads).toHaveLength(0); expect(writes).toHaveLength(0);
+  });
+}
+test('approval, clarification and rejected records cannot bypass their route', async () => {
+  for (const status of ['in_approval', 'clarification_pending', 'rejected', 'cancelled', 'draft']) {
+    record.status = status; expect((await invoke()).status).toBe(409);
+  }
+  expect(payloads).toHaveLength(0);
+});

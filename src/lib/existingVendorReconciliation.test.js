@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { approvalRouteLabel, reconciliationQueueStatus, inReconciliationQueue, FIELDS, REVIEW_FIELDS, normalize, displayValue, compareField, reconciliationReadiness, sourceValue, kycValue, valueComparison, fieldEvidence, reviewComparison, acknowledgedFieldCount, allFieldsAcknowledged, dataVerificationStatus, overallReviewStatus, eligibleDocumentIds, retainEligibleSelections, verificationStatus, documentSyncStatus, reviewLoadAction, savedKycDisplay, submittedReviewName, msmeNameApplicable } from './existingVendorReconciliation.ts';
+import { canSyncVendorDms, approvalRouteLabel, reconciliationQueueStatus, inReconciliationQueue, FIELDS, REVIEW_FIELDS, normalize, displayValue, compareField, reconciliationReadiness, sourceValue, kycValue, valueComparison, fieldEvidence, reviewComparison, acknowledgedFieldCount, allFieldsAcknowledged, dataVerificationStatus, overallReviewStatus, eligibleDocumentIds, retainEligibleSelections, verificationStatus, documentSyncStatus, reviewLoadAction, savedKycDisplay, submittedReviewName, msmeNameApplicable } from './existingVendorReconciliation.ts';
 const base = () => ({ id: 'one', status: 'under_review', sap_master_snapshot: {}, current_sap_snapshot: {}, vendor_submitted_data: {}, kyc_api_results: {}, reconciliation_decisions: {} });
 describe('Existing Vendor Comparison', () => {
   test('read-only previews load saved details instead of refreshing SAP comparison', () => {
@@ -229,5 +229,21 @@ describe('Reconciliation Queue route and progress', () => {
     const r = { ...base(), dms_synced_at: '2026-12-29T13:00:00Z', acknowledged_at: '2026-12-29T12:00:00Z' };
     expect(reconciliationQueueStatus(r)).toBe('Pending Vendor Data');
     expect(inReconciliationQueue(r)).toBe(true);
+  });
+});
+
+
+describe('DMS eligibility after data acknowledgement', () => {
+  const reviewed = () => ({ ...base(), updated_at: '2026-12-30T00:00:00Z', acknowledged_at: '2026-12-29T12:00:00Z', field_acknowledgements: Object.fromEntries(REVIEW_FIELDS.map(field => [field, { acknowledged_at: '2026-12-29T12:00:00Z' }])) });
+  test('verified reconciliation records unlock DMS without an extra status transition', () => {
+    for (const status of ['reconciliation_pending', 'under_review', 'reconciled', 'synced_to_sap']) expect(canSyncVendorDms({ ...reviewed(), status })).toBe(true);
+  });
+  test('all field receipts and overall acknowledgement are still required', () => {
+    const r = reviewed(); r.acknowledged_at = null; expect(canSyncVendorDms(r)).toBe(false);
+    r.acknowledged_at = '2026-12-29T12:00:00Z'; delete r.field_acknowledgements.pan; expect(canSyncVendorDms(r)).toBe(false);
+  });
+  test('approval, clarification, terminal records and missing versions remain blocked', () => {
+    for (const status of ['in_approval', 'clarification_pending', 'draft', 'rejected', 'cancelled', 'completed']) expect(canSyncVendorDms({ ...reviewed(), status })).toBe(false);
+    expect(canSyncVendorDms({ ...reviewed(), updated_at: null })).toBe(false);
   });
 });

@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
     if (error || !record) return json({ error: "Existing Vendor review not found." }, 404);
     await requireScreen(admin, auth.userId, "existing_vendor_reconciliation", record.tenant_id);
     if (record.updated_at !== expectedUpdatedAt) return json({ error: "The saved review changed. Refresh it before sending documents." }, 409);
-    if (!["reconciled", "synced_to_sap", "completed"].includes(record.status)) return json({ error: "Complete vendor data acknowledgement before DMS synchronization." }, 409);
+    if (!["reconciliation_pending", "under_review", "reconciled", "synced_to_sap", "completed"].includes(record.status)) return json({ error: "Complete vendor data acknowledgement before DMS synchronization." }, 409);
     const { data: verified, error: reviewError } = await admin.rpc("existing_vendor_record_data_verified", { _id: id });
     if (reviewError) throw new Error("Could not verify the saved vendor review.");
     if (verified !== true) return json({ error: "Acknowledge every field and complete overall vendor data acknowledgement before DMS synchronization." }, 409);

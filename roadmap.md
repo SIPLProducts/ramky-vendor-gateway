@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Unlock Existing Vendor DMS after all nineteen fields and overall acknowledgement without a separate Reconciled transition. Passed 50 focused tests covering eligibility, blocked approvals, partial/final sync and queue completion; real signed-in Chromium check enabled Sync for 20261216001 after document selection and blocked it when selection cleared, without sending documents. Build OK; sync function deployed. Real SAP upload and self-hosted rollout remain unverified.
+
 - [x] Enable selected Existing Vendor DMS uploads using the existing API with separate Process B persistence and strict all-current-file completion. Passed 57 focused regression tests, 4 real Deno transport tests, real Deno startup/CORS and controlled Chromium checks for selection-only, failed retry, partial/final sync, queue removal and saved preview. Function deployed; real SAP document upload and self-hosted Quality/Production rollout await an approved test and server access.
 
 - [x] Add branded All Existing Vendor Excel export with one row per vendor, paired saved SAP/submitted values, full filtered pagination and access-safe reads. Verified 11 fictional records across capped pages, completed record retention, filters, denied/empty feedback, embedded Ramky logo, gradients, status fills, masking, text identifiers and frozen headers/identity columns; inspected LibreOffice-rendered workbook sections. Real Quality/Production rollout awaits self-hosted access.
@@ -17,14 +19,14 @@
 - [x] Add inline saved KYC details and separate PAN/MSME/bank name rows, MSME Yes/No display, preserved nineteen acknowledgements, action-specific colors and gradient headers. Passed 36 focused tests and controlled signed-in browser checks using fictional data and simulated screen permissions. Quality/Production rollout and original-provider-response verification await self-hosted access; DMS API remains pending.
 
 - [x] Add All Existing Vendor saved read-only review preview, remove Compare, fix icon hover/focus tooltips, green acknowledged rows without repeat buttons, narrower scoped sidebar and blue-to-green buttons. Passed 34 focused tests and controlled Chromium saved-only request, reviewer/remark, evidence/document preview, completion, error/retry, pagination/filter return, desktop/mobile and sidebar isolation checks; build OK. Real account cannot access All Existing Vendor, so populated checks used fictional responses and simulated screen permissions without live data changes.
-- [ ] Roll out saved review preview and visual refinements to Quality/Production and verify real authorized records; awaits self-hosted access. DMS sending remains blocked on the API contract.
+- [ ] Roll out saved review preview and visual refinements to Quality/Production and verify real authorized records; awaits self-hosted access. Real SAP sending remains unverified; API integration is complete.
 
 - [x] Refine Existing Vendor single-line names/full-value tooltips, eight-column queue, smaller typography and short desktop/mobile navigation label. Controlled browser checks passed for four sizes, hover/focus tooltips, search, pagination and actions; 19 review-rule tests passed. All Existing Vendor checks used simulated access, with real permissions unchanged.
 
 - [x] Compact Existing Vendor queue, comparison and All Existing Vendor layouts with readable smaller text, tight search/filter toolbars and named action icons. Passed 19 review-rule tests and controlled browser checks for four viewport sizes, search, refresh, pagination, dialogs, evidence and disabled DMS. Real account cannot access All Existing Vendor; its layout was checked with simulated permissions and vendor responses.
 
 - [x] Add nineteen-field Existing Vendor acknowledgement, required discrepancy remarks, Contact/Address/Classification review, and completion only after Vendor Data Verified plus confirmed DMS. Applied migrations 0017/0018; 19 frontend, 12 reconciliation, 4 DMS and isolated PostgreSQL tests passed.
-- [ ] Roll out field acknowledgement and completion gating to Quality/Production and verify real authorized records; awaits self-hosted deployment/access. DMS sending still awaits the API contract.
+- [ ] Roll out field acknowledgement and completion gating to Quality/Production and verify real authorized records; awaits self-hosted deployment/access. Real SAP sending remains unverified; API integration is complete.
 
 - [x] Add E-prefixed first-submission references, persistent review-only acknowledgement, simplified comparison/DMS status and a caller-scoped All Existing Vendor list. Applied migrations 0015/0016 and deployed reconciliation; old references and New Vendor numbering preserved.
 - [x] Verify numbering/concurrency, acknowledgement/access, verification/DMS statuses and browser navigation; documented exact self-hosted files and safe rollback. Isolated PostgreSQL tests and 56 focused Bun tests passed; controlled signed-in browser checked simple review, DMS and list pages/filters/access.
@@ -32,7 +34,7 @@
 
 - [x] Add Vendor Data/Vendor DMS tabs, separate match/KYC/review indicators, saved-evidence Verify and current-document selection. Passed 36 focused tests and controlled signed-in browser checks for comments, decisions, bank pending review, pagination/selection cleanup, private preview/download, denied-file feedback and hidden-mode blocking. No server or schema changes.
 - [ ] Verify these tabs against real Quality/Production accounts and files; awaits self-hosted deployment/access. Controlled checks used fictional responses and made no live review decisions.
-- [ ] Implement selected-document DMS sending after the owner provides the API contract, authentication and success/completion rules. Selection must not call SAP before then.
+- [x] Implement selected-document DMS sending using the existing DMS contract; selection alone never calls SAP.
 
 - [x] Display SAP email in Existing Vendor lookup, map supplied detail fields correctly and open a dedicated live-SAP comparison screen. Passed 60 focused tests, real Deno compilation and controlled signed-in comparison/email/error/visibility checks; preserved New Vendor and review safeguards. Deployed all nine shared-mapper functions to Lovable Cloud and documented frontend/functions-only rollout.
 - [ ] Verify live SAP comparison and email autofill in Quality/Production; awaits self-hosted access and reachable SAP services.

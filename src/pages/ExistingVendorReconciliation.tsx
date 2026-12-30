@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { approvalRouteLabel, reconciliationQueueStatus, inReconciliationQueue, FIELDS, ADDITIONAL_FIELDS, REVIEW_FIELDS, LABELS, displayValue, sourceValue, savedKycDisplay, submittedReviewName, msmeNameApplicable, valueComparison, reconciliationReadiness, fieldEvidence, reviewComparison, fieldAcknowledgement, acknowledgedFieldCount, allFieldsAcknowledged, dataVerificationStatus, overallReviewStatus, eligibleDocumentIds, retainEligibleSelections, documentSyncStatus, reviewLoadAction, type CoreField, type ReviewField, type Revalidation } from '@/lib/existingVendorReconciliation';
+import { canSyncVendorDms, approvalRouteLabel, reconciliationQueueStatus, inReconciliationQueue, FIELDS, ADDITIONAL_FIELDS, REVIEW_FIELDS, LABELS, displayValue, sourceValue, savedKycDisplay, submittedReviewName, msmeNameApplicable, valueComparison, reconciliationReadiness, fieldEvidence, reviewComparison, fieldAcknowledgement, acknowledgedFieldCount, allFieldsAcknowledged, dataVerificationStatus, overallReviewStatus, eligibleDocumentIds, retainEligibleSelections, documentSyncStatus, reviewLoadAction, type CoreField, type ReviewField, type Revalidation } from '@/lib/existingVendorReconciliation';
 import { ApiLoader } from '@/components/common/ApiLoader';
 import { formatDateTime } from '@/lib/dateFormat';
 import { ArrowLeft, Eye, MessageSquare, GitCompareArrows, RefreshCw, Search, Download, Info } from 'lucide-react';
@@ -268,8 +268,7 @@ function VendorDms({ record, onSynced, documents, events, syncedAt, refreshing, 
   const selectedIds = retainEligibleSelections(selected, eligible);
   useEffect(() => { setSelected(previous => retainEligibleSelections(previous, eligibleKey.split('|'))); }, [eligibleKey]);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
-  const dataVerified = dataVerificationStatus(record) === 'Verified';
-  const canSync = dataVerified && ['reconciled', 'synced_to_sap'].includes(record.status) && !!record.updated_at;
+  const canSync = canSyncVendorDms(record);
   const locked = refreshing || busy || sync.isPending;
   const disabledReason = syncedAt && record.status === 'completed' ? 'All current documents have a saved completed DMS sync.' : !canSync ? 'Complete vendor data acknowledgement before syncing documents.' : !eligible.length ? 'No current documents are available.' : !selectedIds.length ? 'Select current documents to sync.' : 'Only selected current documents will be sent to SAP.';
   async function sendSelected() {
