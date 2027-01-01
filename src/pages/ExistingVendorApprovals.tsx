@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useScreenPermissions } from '@/hooks/useScreenPermissions';
@@ -29,7 +30,11 @@ type Stage = typeof STAGES[number]['key'];
 export default function ExistingVendorApprovals() {
   const { can, loading: permissionsLoading } = useScreenPermissions();
   const allowedStages = STAGES.filter((stage) => can(stage.permission));
-  const [stage, setStage] = useState<Stage>('BUYER');
+  const [params, setParams] = useSearchParams();
+  const stage = (params.get('stage') || 'BUYER') as Stage;
+  const queue = params.get('queue') === 'waiting' ? 'waiting' : 'pending';
+  const setStage = (value: Stage) => setParams(prev => { const next = new URLSearchParams(prev); next.set('stage',value); next.set('queue','pending'); return next; });
+  const setQueue = (value: string) => setParams(prev => { const next = new URLSearchParams(prev); next.set('queue',value); return next; });
   const [action, setAction] = useState<{ item: any; type: 'approve' | 'reject' } | null>(null);
   const [comments, setComments] = useState('');
   const { toast } = useToast();
@@ -49,6 +54,10 @@ export default function ExistingVendorApprovals() {
       return data?.items ?? [];
     },
   });
+
+  const pendingItems = (query.data ?? []).filter((item: any) => item.queue === 'pending');
+  const waitingItems = (query.data ?? []).filter((item: any) => item.queue === 'waiting');
+  const visibleItems = queue === 'pending' ? pendingItems : waitingItems;
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -73,8 +82,9 @@ export default function ExistingVendorApprovals() {
   return <div className="space-y-6">
     <div><h1 className="text-2xl font-semibold flex items-center gap-2"><UserCheck className="h-6 w-6" />Existing Vendor Approvals</h1><p className="text-sm text-muted-foreground mt-1">Standard Approval revalidations use the same buyer, company and stage permissions as new vendors.</p></div>
     <Tabs value={stage} onValueChange={(value) => setStage(value as Stage)}><TabsList className="flex flex-wrap h-auto">{allowedStages.map((item) => <TabsTrigger key={item.key} value={item.key}>{item.label}</TabsTrigger>)}</TabsList></Tabs>
-    <Card><CardHeader><CardTitle>{STAGES.find((item) => item.key === stage)?.label}</CardTitle><CardDescription>Existing-vendor applications currently pending your action</CardDescription></CardHeader><CardContent>
-      {query.isLoading ? <ApiLoader label="Loading Existing Vendor Approvals…" /> : query.isError ? <Alert variant="destructive"><AlertDescription>{(query.error as Error).message}<Button variant="link" onClick={() => query.refetch()}>Retry</Button></AlertDescription></Alert> : query.data.length === 0 ? <p className="text-center text-muted-foreground py-8">No Existing Vendors Are Pending Your Approval.</p> : <PaginatedRecords items={query.data} resetKey={stage}>{(items) => <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>SAP Vendor Code</TableHead><TableHead>BP Number</TableHead><TableHead>Vendor Name</TableHead><TableHead>Approval Route</TableHead><TableHead>Submitted</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader><TableBody>{items.map((item: any) => <TableRow key={item.id}><TableCell className="font-medium">{item.sap_vendor_code}</TableCell><TableCell>{item.bp_number || '—'}</TableCell><TableCell>{item.vendor_name || '—'}</TableCell><TableCell><Badge variant="outline">Standard Approval</Badge></TableCell><TableCell>{item.submitted_at ? formatDateTime(item.submitted_at) : '—'}</TableCell><TableCell><div className="flex justify-end gap-2"><Button size="sm" variant="outline" onClick={() => { setComments(''); setAction({ item, type: 'reject' }); }}><XCircle className="h-4 w-4 mr-1" />Reject</Button><Button size="sm" onClick={() => { setComments(''); setAction({ item, type: 'approve' }); }}><CheckCircle2 className="h-4 w-4 mr-1" />Approve</Button></div></TableCell></TableRow>)}</TableBody></Table></div>}</PaginatedRecords>}
+    <Tabs value={queue} onValueChange={setQueue}><TabsList><TabsTrigger value="pending">Pending Approvals ({pendingItems.length})</TabsTrigger><TabsTrigger value="waiting">Waiting for Previous Approval ({waitingItems.length})</TabsTrigger></TabsList></Tabs>
+    <Card><CardHeader><CardTitle>{STAGES.find((item) => item.key === stage)?.label}</CardTitle><CardDescription>{queue === 'pending' ? 'Existing-vendor applications currently pending your action' : 'Earlier approval stages must finish before you can act'}</CardDescription></CardHeader><CardContent>
+      {query.isLoading ? <ApiLoader label="Loading Existing Vendor Approvals…" /> : query.isError ? <Alert variant="destructive"><AlertDescription>{(query.error as Error).message}<Button variant="link" onClick={() => query.refetch()}>Retry</Button></AlertDescription></Alert> : visibleItems.length === 0 ? <p className="text-center text-muted-foreground py-8">{queue === 'pending' ? 'No Existing Vendors Are Pending Your Approval.' : 'No Existing Vendors Are Waiting for Previous Approval.'}</p> : <PaginatedRecords items={visibleItems} resetKey={`${stage}-${queue}`}>{(items) => <div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Existing Vendor Ref Number</TableHead><TableHead>SAP Vendor Code</TableHead><TableHead>BP Number</TableHead><TableHead>Vendor Name</TableHead><TableHead>Approval Route</TableHead><TableHead>Submitted</TableHead><TableHead>{queue === 'waiting' ? 'Waiting For' : 'Actions'}</TableHead></TableRow></TableHeader><TableBody>{items.map((item: any) => <TableRow key={item.id}><TableCell>{item.existing_vendor_ref_number || '—'}</TableCell><TableCell className="font-medium">{item.sap_vendor_code}</TableCell><TableCell>{item.bp_number || '—'}</TableCell><TableCell>{item.vendor_name || '—'}</TableCell><TableCell><Badge variant="outline">Standard Approval</Badge></TableCell><TableCell>{item.submitted_at ? formatDateTime(item.submitted_at) : '—'}</TableCell><TableCell>{queue === 'waiting' ? <Badge variant="secondary">{STAGES.find(s => s.key === item.waiting_for)?.label || item.waiting_for}</Badge> : <div className="flex justify-end gap-2"><Button size="sm" variant="outline" onClick={() => { setComments(''); setAction({ item, type: 'reject' }); }}><XCircle className="h-4 w-4 mr-1" />Reject</Button><Button size="sm" onClick={() => { setComments(''); setAction({ item, type: 'approve' }); }}><CheckCircle2 className="h-4 w-4 mr-1" />Approve</Button></div>}</TableCell></TableRow>)}</TableBody></Table></div>}</PaginatedRecords>}
     </CardContent></Card>
     <Dialog open={!!action} onOpenChange={(open) => { if (!open && !mutation.isPending) setAction(null); }}><DialogContent><DialogHeader><DialogTitle>{action?.type === 'approve' ? 'Approve' : 'Reject'} Existing Vendor</DialogTitle><DialogDescription>{action?.item.vendor_name} · SAP Vendor Code {action?.item.sap_vendor_code}. Comments are mandatory.</DialogDescription></DialogHeader><Textarea value={comments} onChange={(event) => setComments(event.target.value)} maxLength={4000} placeholder="Enter Approval Or Rejection Comments" /><DialogFooter><Button variant="outline" onClick={() => setAction(null)}>Cancel</Button><Button variant={action?.type === 'reject' ? 'destructive' : 'default'} disabled={!comments.trim() || mutation.isPending} onClick={() => mutation.mutate()}>{mutation.isPending && <InlineSpinner className="mr-2" />}Confirm {action?.type === 'approve' ? 'Approval' : 'Rejection'}</Button></DialogFooter></DialogContent></Dialog>
   </div>;

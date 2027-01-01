@@ -749,7 +749,7 @@ export default function AdminInvitations() {
             Create Vendor
           </Button>}
 
-          {processTab === 'existing' && canExistingVendor && <Button variant="outline" className="gap-2" onClick={() => { setExistingDialogMode('on_behalf'); setIsExistingDialogOpen(true); }}><UserPlus className="h-4 w-4" />Create Vendor</Button>}
+          {processTab === 'existing' && canExistingVendor && <Button variant="outline" className="gap-2" onClick={() => { setExistingDialogMode('on_behalf'); setIsExistingDialogOpen(true); }}><UserPlus className="h-4 w-4" />Revalidate Vendor</Button>}
           {processTab === 'existing' ? (
             canExistingVendor && <Button className="gap-2" onClick={() => { setExistingDialogMode('invite'); setIsExistingDialogOpen(true); }}><Plus className="h-4 w-4" />Existing Vendor Invitation</Button>
           ) : !canNewVendor ? null : (

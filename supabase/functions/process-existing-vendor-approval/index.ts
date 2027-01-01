@@ -1,6 +1,8 @@
 import { existingVendorPauseResponse } from "../_shared/existing-vendor-availability.ts";
 import { requireAuthenticatedUser, authErrorResponse } from "../_shared/auth.ts";
-import { corsHeaders, json, adminClient, addExistingVendorEvent } from "../_shared/existing-vendor.ts";
+import { corsHeaders, json, adminClient, addExistingVendorEvent, existingCallerClient, requireScreen } from "../_shared/existing-vendor.ts";
+
+import { classifyExistingApproval, readApprovalPages } from "../_shared/existing-vendor-approval-queue.ts";
 
 const stages = new Set(["BUYER", "SCM_MANAGER", "SCM_HEAD", "FINANCE_1", "FINANCE_2", "CEO_OFFICE"]);
 
@@ -25,6 +27,11 @@ Deno.serve(async (req) => {
       .eq("revalidation_id", id).eq("stage", stage).eq("assigned_to", auth.userId).eq("status", "pending").maybeSingle();
     if (progressError) throw new Error(progressError.message);
     if (!progress) return json({ error: "You are not the assigned approver for this stage." }, 403);
+    const permissions: Record<string,string> = { BUYER: 'buyer_approval', SCM_MANAGER: 'scm_manager_approval', SCM_HEAD: 'scm_head_approval', FINANCE_1: 'finance1_approval', FINANCE_2: 'finance2_approval', CEO_OFFICE: 'ceo_approval' };
+    await requireScreen(existingCallerClient(req), auth.userId, permissions[stage], revalidation.tenant_id);
+    const history = await readApprovalPages<any>((from,to) => admin.from("existing_vendor_approval_progress")
+      .select("id,revalidation_id,level_number,stage,status").eq("revalidation_id",id).order("id").range(from,to));
+    if (classifyExistingApproval(revalidation, progress, history)?.queue !== 'pending') return json({ error: "Waiting for previous approval. Earlier stages must finish first." }, 409);
     await admin.from("existing_vendor_approval_progress").update({
       status: action === "approve" ? "approved" : "rejected",
       comments,

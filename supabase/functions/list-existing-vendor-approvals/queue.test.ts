@@ -1,0 +1,17 @@
+import { test, expect, mock } from 'bun:test';
+let handler: any; let permitted=true; let signedIn=true;
+const progress=Array.from({length:1041},(_,i)=>({id:`p${i}`,revalidation_id:`v${i}`,stage:'SCM_HEAD',status:'pending',level_number:2,assigned_to:'caller',created_at:String(i)}));
+const records=progress.map((p,i)=>({id:p.revalidation_id,tenant_id:'company',approval_mode:'standard_approval',status:'in_approval',current_stage:i%2?'BUYER':'SCM_HEAD'}));
+const history=[...progress,...progress.map((p,i)=>({...p,id:`b${i}`,stage:'BUYER',level_number:1,status:i%2?'pending':'approved',assigned_to:'buyer'}))];
+let failure=false;
+const admin={from:(table:string)=>{let filters:any[]=[];let lo=0,hi=499; const q:any={select:()=>q,eq:(k:string,v:any)=>{filters.push((r:any)=>r[k]===v);return q;},in:(k:string,v:any[])=>{filters.push((r:any)=>v.includes(r[k]));return q;},order:()=>q,range:(a:number,b:number)=>{lo=a;hi=b;return q;},then:(resolve:any)=>{const source=table==='existing_vendor_revalidations'?records:history;resolve({data:source.filter(r=>filters.every(f=>f(r))).slice(lo,Math.min(hi+1,lo+37)),error:failure?{message:'lookup failed'}:null});}};return q;}};
+mock.module('../_shared/existing-vendor-availability.ts',()=>({existingVendorPauseResponse:()=>null}));
+mock.module('../_shared/auth.ts',()=>({requireAuthenticatedUser:async()=>signedIn?{ok:true,userId:'caller'}:{ok:false},authErrorResponse:()=>new Response('',{status:401})}));
+mock.module('../_shared/existing-vendor.ts',()=>({corsHeaders:{},json:(b:any,status=200)=>new Response(JSON.stringify(b),{status}),adminClient:()=>admin,existingCallerClient:()=>({}),hasScreen:async()=>permitted}));
+(globalThis as any).Deno={serve:(h:any)=>handler=h};
+await import('./index.ts');
+const invoke=()=>handler(new Request('https://example.test',{method:'POST',body:JSON.stringify({stage:'SCM_HEAD'})}));
+test('assigned queues include all capped rows and classify pending/waiting',async()=>{const result=await (await invoke()).json();expect(result.items).toHaveLength(1041);expect(result.items.filter((r:any)=>r.queue==='waiting')).toHaveLength(520);});
+test('company screen permission is required',async()=>{permitted=false;expect((await (await invoke()).json()).items).toHaveLength(0);permitted=true;});
+test('unsigned caller cannot read queue',async()=>{signedIn=false;expect((await invoke()).status).toBe(401);signedIn=true;});
+test('lookup error is surfaced',async()=>{failure=true;expect((await invoke()).status).toBe(400);failure=false;});

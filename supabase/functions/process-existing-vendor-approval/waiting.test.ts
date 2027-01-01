@@ -1,0 +1,15 @@
+import { test,expect,mock } from 'bun:test';
+let handler:any;let prior='pending';let permission=true;let assigned=true;let writes=0;
+const record={id:'vendor',tenant_id:'company',status:'in_approval',approval_mode:'standard_approval',current_stage:'SCM_HEAD'};
+const mine={id:'mine',revalidation_id:'vendor',stage:'SCM_HEAD',status:'pending',level_number:2};
+const admin={from:(table:string)=>{let offset=0;const q:any={select:()=>q,eq:()=>q,order:()=>q,range:(from:number)=>{offset=from;return q;},gt:()=>q,limit:()=>q,update:()=>{writes++;return q;},single:async()=>({data:record,error:null}),maybeSingle:async()=>({data:assigned?mine:null,error:null}),then:(resolve:any)=>resolve({data:offset?[]:[{id:'previous',revalidation_id:'vendor',stage:'BUYER',status:prior,level_number:1}],error:null})};return q;}};
+mock.module('../_shared/existing-vendor-availability.ts',()=>({existingVendorPauseResponse:()=>null}));
+mock.module('../_shared/auth.ts',()=>({requireAuthenticatedUser:async()=>({ok:true,userId:'caller'}),authErrorResponse:()=>new Response('',{status:401})}));
+mock.module('../_shared/existing-vendor.ts',()=>({corsHeaders:{},json:(b:any,status=200)=>new Response(JSON.stringify(b),{status}),adminClient:()=>admin,existingCallerClient:()=>({}),requireScreen:async()=>{if(!permission)throw new Error('permission denied');},addExistingVendorEvent:async()=>{}}));
+(globalThis as any).Deno={serve:(h:any)=>handler=h};await import('./index.ts');
+const invoke=(action='approve',comments='Reviewed')=>handler(new Request('https://example.test',{method:'POST',body:JSON.stringify({id:'vendor',stage:'SCM_HEAD',action,comments})}));
+test('waiting blocks approve without any writes',async()=>{expect((await invoke()).status).toBe(409);expect(writes).toBe(0);});
+test('waiting blocks reject without any writes',async()=>{expect((await invoke('reject')).status).toBe(409);expect(writes).toBe(0);});
+test('unassigned approver is rejected',async()=>{assigned=false;expect((await invoke()).status).toBe(403);assigned=true;});
+test('revoked screen permission blocks actions',async()=>{permission=false;expect((await invoke()).status).toBe(400);expect(writes).toBe(0);permission=true;});
+test('mandatory comments still required',async()=>{expect((await invoke('approve','')).status).toBe(400);expect(writes).toBe(0);});

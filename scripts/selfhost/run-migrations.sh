@@ -112,7 +112,9 @@ for f in $(ls -1 "$MIG_DIR"/*.sql 2>/dev/null | sort); do
   # This migration briefly disables only the timestamp trigger for its backfill.
   # Keep the new reference schema/backfill/trigger restoration atomic.
   MIG_ARGS=()
-  [[ "$fname" != "20261230130000_existing_vendor_reference_copy.sql" ]] || MIG_ARGS=(--single-transaction -f -)
+  case "$fname" in
+    20261230130000_existing_vendor_reference_copy.sql|20270101090000_existing_vendor_year_references.sql) MIG_ARGS=(--single-transaction -f -) ;;
+  esac
   if "${PSQL[@]}" "${MIG_ARGS[@]}" < "$f"; then
     "${PSQL[@]}" -c \
       "INSERT INTO public._vms_migrations(filename) VALUES ('${fname}') ON CONFLICT DO NOTHING" \

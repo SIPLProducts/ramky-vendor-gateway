@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Add Existing Vendor pending/waiting approval tabs, continuous year-prefixed submission references and Revalidate Vendor button. Converted three short E references while preserving older numeric references; deployed both approval functions. Passed 85 focused Bun tests, isolated PostgreSQL rollover/conversion/concurrency checks, deployment-dependency Deno compilation and controlled signed-in Chromium checks.
+- [ ] Roll out year-reference and approval-tab changes to self-hosted Quality/Production and verify real multi-user stage progression; awaits authorized server access.
+
 - [x] Retire Clarification Pending for all Existing Vendors. Applied migration 0020, migrated the only affected record with audit history, blocked future retired statuses, removed active UI/API/edit paths and staged both self-hosted rollout paths. Passed 77 focused tests, isolated PostgreSQL migration plus nineteen-field/overall-save checks and controlled browser save/reload/DMS-unlock checks. Preview account lacks real record review access; no real acknowledgements or SAP uploads performed. Self-hosted rollout awaits server access.
 
 - [x] Save SAP detail idnum on Compare and show it as Reference Number only in Existing Vendor Reconciliation, blank before Compare; preserve the E submission reference and other screens. Verified focused tests and controlled Chromium blank/compare/return/reload/search plus unchanged All Existing Vendor, preview and Excel. Lovable Cloud function deployed; real SAP comparison and self-hosted rollout remain unverified.

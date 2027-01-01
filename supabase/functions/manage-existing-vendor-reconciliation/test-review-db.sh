@@ -28,6 +28,7 @@ PY
 "${PG[@]}" -f "$ROOT/supabase/functions/manage-existing-vendor-reconciliation/review.sql.test.sql"
 "${PG[@]}" -f "$ROOT/supabase/functions/manage-existing-vendor-reconciliation/reference.sql.test.sql"
 "${PG[@]}" -f "$ROOT/supabase/functions/manage-existing-vendor-reconciliation/clarification.sql.test.sql"
+"${PG[@]}" -f "$ROOT/supabase/functions/manage-existing-vendor-reconciliation/year-reference.sql.test.sql"
 # Two concurrent transactions must allocate different identifiers.
 "${PG[@]}" -c "INSERT INTO existing_vendor_revalidations(submitted_at) SELECT now() FROM generate_series(1,20)" > "$TMP/one.log" & ONE=$!
 "${PG[@]}" -c "INSERT INTO existing_vendor_revalidations(submitted_at) SELECT now() FROM generate_series(1,20)" > "$TMP/two.log" & TWO=$!
