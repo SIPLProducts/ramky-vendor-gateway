@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Add sliding blue-to-teal selected-tab highlight only in All Existing Vendor saved preview. Controlled signed-in Chromium checks passed for View, both selected states, sliding motion, keyboard focus, reload, mobile fit, reduced motion, saved-detail-only reads, Back and unchanged editable Reconciliation tabs; 41 review regression tests passed. Fictional records and browser-only permission responses; live permissions and records unchanged.
+- [ ] Roll selected-tab styling out across the application only after the owner's visual approval of the All Existing Vendor preview.
+
 - [x] Add Existing Vendor pending/waiting approval tabs, continuous year-prefixed submission references and Revalidate Vendor button. Converted three short E references while preserving older numeric references; deployed both approval functions. Passed 85 focused Bun tests, isolated PostgreSQL rollover/conversion/concurrency checks, deployment-dependency Deno compilation and controlled signed-in Chromium checks.
 - [ ] Roll out year-reference and approval-tab changes to self-hosted Quality/Production and verify real multi-user stage progression; awaits authorized server access.
 

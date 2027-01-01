@@ -945,6 +945,51 @@ textarea::placeholder {
   }
   .existing-vendor-compact p { font-weight: 400; }
   .existing-vendor-compact :is(button,label,table th) { font-weight: 500; }
+  .existing-vendor-compact .existing-vendor-preview-tabs {
+    --preview-tab-fill: linear-gradient(110deg, hsl(var(--existing-action-blue)), hsl(var(--existing-action-green)));
+    position: relative;
+    isolation: isolate;
+    display: inline-grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 280px;
+    max-width: 100%;
+    height: 40px;
+    padding: 4px;
+    overflow: visible;
+    border-radius: 999px;
+    background: hsl(var(--existing-action-blue) / .07);
+    box-shadow: inset 0 0 0 1px hsl(var(--existing-action-blue) / .14);
+  }
+  .existing-vendor-compact .existing-vendor-preview-tabs::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 4px auto 4px 4px;
+    width: calc((100% - 8px) / 2);
+    border-radius: 999px;
+    background: var(--preview-tab-fill);
+    box-shadow: 0 2px 5px hsl(var(--existing-action-blue) / .22);
+    pointer-events: none;
+    transform: translateX(0);
+    transition: transform 220ms ease;
+  }
+  .existing-vendor-compact .existing-vendor-preview-tabs[data-active-tab="dms"]::before { transform: translateX(100%); }
+  .existing-vendor-compact .existing-vendor-preview-tabs [role="tab"] {
+    height: 32px;
+    border-radius: 999px;
+    background: transparent;
+    box-shadow: none;
+    color: hsl(var(--existing-action-blue));
+    font-size: 12px;
+    font-weight: 500;
+    transition: color 220ms ease;
+  }
+  .existing-vendor-compact .existing-vendor-preview-tabs [role="tab"][data-state="active"] { color: hsl(var(--existing-action-foreground)); }
+  .existing-vendor-compact .existing-vendor-preview-tabs [role="tab"]:focus-visible { outline: 2px solid hsl(var(--existing-action-blue)); outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) {
+    .existing-vendor-compact .existing-vendor-preview-tabs::before,
+    .existing-vendor-compact .existing-vendor-preview-tabs [role="tab"] { transition: none; }
+  }
   .existing-vendor-compact .existing-vendor-help {
     color: hsl(var(--existing-help-foreground)); font-weight: 400; font-size: 12px;
     line-height: 1.5; margin-top: 8px; margin-bottom: 10px;
