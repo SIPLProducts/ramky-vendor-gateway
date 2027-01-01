@@ -945,51 +945,6 @@ textarea::placeholder {
   }
   .existing-vendor-compact p { font-weight: 400; }
   .existing-vendor-compact :is(button,label,table th) { font-weight: 500; }
-  .existing-vendor-compact .existing-vendor-preview-tabs {
-    --preview-tab-fill: linear-gradient(110deg, hsl(var(--existing-action-blue)), hsl(var(--existing-action-green)));
-    position: relative;
-    isolation: isolate;
-    display: inline-grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 280px;
-    max-width: 100%;
-    height: 40px;
-    padding: 4px;
-    overflow: visible;
-    border-radius: 999px;
-    background: hsl(var(--existing-action-blue) / .07);
-    box-shadow: inset 0 0 0 1px hsl(var(--existing-action-blue) / .14);
-  }
-  .existing-vendor-compact .existing-vendor-preview-tabs::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    inset: 4px auto 4px 4px;
-    width: calc((100% - 8px) / 2);
-    border-radius: 999px;
-    background: var(--preview-tab-fill);
-    box-shadow: 0 2px 5px hsl(var(--existing-action-blue) / .22);
-    pointer-events: none;
-    transform: translateX(0);
-    transition: transform 220ms ease;
-  }
-  .existing-vendor-compact .existing-vendor-preview-tabs[data-active-tab="dms"]::before { transform: translateX(100%); }
-  .existing-vendor-compact .existing-vendor-preview-tabs [role="tab"] {
-    height: 32px;
-    border-radius: 999px;
-    background: transparent;
-    box-shadow: none;
-    color: hsl(var(--existing-action-blue));
-    font-size: 12px;
-    font-weight: 500;
-    transition: color 220ms ease;
-  }
-  .existing-vendor-compact .existing-vendor-preview-tabs [role="tab"][data-state="active"] { color: hsl(var(--existing-action-foreground)); }
-  .existing-vendor-compact .existing-vendor-preview-tabs [role="tab"]:focus-visible { outline: 2px solid hsl(var(--existing-action-blue)); outline-offset: 3px; }
-  @media (prefers-reduced-motion: reduce) {
-    .existing-vendor-compact .existing-vendor-preview-tabs::before,
-    .existing-vendor-compact .existing-vendor-preview-tabs [role="tab"] { transition: none; }
-  }
   .existing-vendor-compact .existing-vendor-help {
     color: hsl(var(--existing-help-foreground)); font-weight: 400; font-size: 12px;
     line-height: 1.5; margin-top: 8px; margin-bottom: 10px;
@@ -1111,5 +1066,83 @@ textarea::placeholder {
     .existing-vendor-filters { grid-template-columns: minmax(0, 1fr); }
     .existing-vendor-compact input:not([type=checkbox]) { font-size: 16px; }
     .existing-vendor-icon { width: 36px; height: 36px; }
+  }
+}
+
+/* Shared readable selection for all application tab rows. */
+@layer components {
+  .portal-tabs[role="tablist"] {
+    --tab-blue: 213 76% 38%;
+    --tab-teal: 166 76% 27%;
+    --tab-fill: linear-gradient(110deg, hsl(var(--tab-blue)), hsl(var(--tab-teal)));
+    position: relative;
+    isolation: isolate;
+    display: inline-flex !important;
+    background: hsl(var(--tab-blue) / .07) !important;
+    border-radius: 22px !important;
+    box-shadow: inset 0 0 0 1px hsl(var(--tab-blue) / .14);
+    padding: 4px;
+    gap: 4px;
+    max-width: 100%;
+  }
+  .portal-tabs > .portal-tab-indicator {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 0;
+    pointer-events: none;
+    width: var(--tab-width, 0px);
+    height: var(--tab-height, 0px);
+    transform: translate(var(--tab-left, 0px), var(--tab-top, 0px));
+    border-radius: 999px;
+    background: var(--tab-fill);
+    box-shadow: 0 2px 5px hsl(var(--tab-blue) / .22);
+    opacity: 0;
+    transition: transform 180ms ease, width 180ms ease, height 180ms ease;
+  }
+  .portal-tabs[data-indicator-ready] > .portal-tab-indicator { opacity: .12; }
+  .portal-tabs .portal-tab[role="tab"] {
+    position: relative;
+    z-index: 1;
+    flex: 0 0 auto !important;
+    min-width: max-content;
+    min-height: 32px;
+    border-radius: 999px !important;
+    border-color: transparent !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: hsl(var(--tab-blue)) !important;
+    font-family: var(--font-sans, "Inter", system-ui, sans-serif) !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    line-height: 20px !important;
+    letter-spacing: normal;
+    white-space: nowrap;
+    transition: none;
+  }
+  /* Local fill keeps white labels legible even while the indicator slides. */
+  .portal-tabs .portal-tab[role="tab"][data-state="active"] {
+    background: var(--tab-fill) !important;
+    color: white !important;
+    box-shadow: 0 2px 4px hsl(var(--tab-blue) / .18) !important;
+  }
+  .portal-tabs .portal-tab[role="tab"]:not([data-state="active"]):not(:disabled):hover {
+    background: hsl(var(--tab-blue) / .09) !important;
+  }
+  .portal-tabs .portal-tab[role="tab"]:focus-visible {
+    outline: 2px solid hsl(var(--tab-blue));
+    outline-offset: 2px;
+  }
+  .portal-tabs .portal-tab[role="tab"] > span[class~="hidden"][class*="sm:inline"] {
+    display: inline !important;
+  }
+  .portal-tabs .portal-tab[role="tab"] > span:not([class*="rounded"]):not([class*="badge"]) {
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  .portal-tabs .portal-tab[role="tab"]:disabled { opacity: .5; }
+  @media (prefers-reduced-motion: reduce) {
+    .portal-tabs > .portal-tab-indicator { transition: none; }
   }
 }

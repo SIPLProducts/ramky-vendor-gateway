@@ -151,7 +151,7 @@ export function ExistingVendorReviewWorkbench({ id, readOnly = false }: { id: st
     {readOnly && !hasSavedComparison && <p role="status" className="rounded-md border p-3">No saved SAP comparison is available. Submitted details, acknowledgements and documents are shown as stored.</p>}
     {query.data.sapWarning && <p role="status" className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm">{query.data.sapWarning}</p>}
     <Tabs value={activeTab} onValueChange={tab => setParams(previous => { const next = new URLSearchParams(previous); next.set('tab', tab); return next; })}>
-      <TabsList aria-label="Vendor review tabs" className={readOnly ? 'existing-vendor-preview-tabs' : undefined} data-active-tab={readOnly ? activeTab : undefined}><TabsTrigger value="data">Vendor Data</TabsTrigger><TabsTrigger value="dms">Vendor DMS</TabsTrigger></TabsList>
+      <TabsList aria-label="Vendor review tabs"><TabsTrigger value="data">Vendor Data</TabsTrigger><TabsTrigger value="dms">Vendor DMS</TabsTrigger></TabsList>
       <TabsContent value="data" className="space-y-3">
     <div className="flex flex-wrap gap-3 rounded-lg border bg-card p-4 text-sm"><span>Vendor Data: <Badge variant={overallVerification === 'Verified' ? 'default' : 'secondary'}>{overallVerification}</Badge></span><span>DMS: <Badge variant="outline">{r.dms_synced_at ? 'Synced' : 'Pending'}</Badge></span><span>Overall Status: <Badge variant={overallStatus === 'Completed' ? 'default' : 'outline'}>{overallStatus}</Badge></span></div>
     {mutation.isError && <p role="alert" className="text-destructive">{(mutation.error as Error)?.message || 'Acknowledgement failed. Refresh and try again.'}</p>}
